@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from typing import List, Optional
-from app.services.diary_service import diary_service
-from app.models.diary import DiaryEntryCreate, DiaryEntryUpdate, DiaryEntryResponse
+from app.services.entry_service import diary_service
+from app.models.entry import DiaryEntryCreate, DiaryEntryUpdate, DiaryEntryResponse
 from app.api.deps import get_current_active_user
 from app.models.user import User
 
-router = APIRouter(prefix="/diary", tags=["Diary"])
+router = APIRouter()
 
 @router.post("/entries", response_model=DiaryEntryResponse, status_code=201)
 async def create_entry(
@@ -23,7 +23,6 @@ async def create_entry_with_voice(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
     mood: Optional[str] = Form(None),
-    tags: Optional[str] = Form(None),
     current_user: User = Depends(get_current_active_user)
 ):
     """
@@ -42,7 +41,6 @@ async def create_entry_with_voice(
             "title": title or f"Voice Entry - {datetime.now().strftime('%Y-%m-%d')}",
             "content": voice_result["transcription"],
             "mood": mood,
-            "tags": tags.split(",") if tags else [],
             "voice_file_path": voice_result["file_path"],
             "transcription": voice_result["transcription"],
             "has_voice": True
@@ -60,14 +58,13 @@ async def get_entries(
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     mood: Optional[str] = None,
-    tags: Optional[str] = None,
+
     current_user: User = Depends(get_current_active_user)
 ):
     """
     Get all diary entries for current user
     Supports filtering by date range, mood, and tags
     """
-    tags_list = tags.split(",") if tags else None
     
     entries = await diary_service.get_user_entries(
         current_user.id,
@@ -76,7 +73,6 @@ async def get_entries(
         date_from=date_from,
         date_to=date_to,
         mood=mood,
-        tags=tags_list
     )
     return entries
 

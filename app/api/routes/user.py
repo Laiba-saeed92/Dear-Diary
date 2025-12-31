@@ -1,6 +1,4 @@
-"""
-User router... User profile and settings management
-All endpoints require authentication
+"""User router... User profile and settings management All endpoints require authentication
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 from app.models.user import User, UserUpdate, PasswordChange

@@ -12,18 +12,27 @@ else:
     from app.db.json_storage import json_storage as storage_backend
     from app.db.json_storage import json_storage
 
+from app.utils.serialize import serialize_doc
+
 class UserService:
     async def get_user_by_id(self, user_id: str) -> Optional[Dict]:
         """Get user by ID"""
+
         if settings.USE_MONGODB:
             user = await storage_backend.get_user(user_id)
+
+            if user:
+                user = serialize_doc(user)   #here (Mongo ->JSON)
+
         else:
-            user = storage_backend.get_user(user_id)
-        
-        if user and "hashed_password" in user:
+            user = storage_backend.get_user(user_id)  # we know JSON needs no serialization
+        # Remove sensitive data
+        if user:
             user = user.copy()
             user.pop("hashed_password", None)
+
         return user
+
     
     async def get_user_by_username(self, username: str) -> Optional[Dict]:
         """Get user by username"""

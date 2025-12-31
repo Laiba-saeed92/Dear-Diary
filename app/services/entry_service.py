@@ -29,7 +29,6 @@ class DiaryService:
             "date": datetime.utcnow().strftime("%Y-%m-%d"),
             "timestamp": now,
             "mood": entry_data.get("mood"),
-            "tags": entry_data.get("tags", []),
             "voice_file_path": entry_data.get("voice_file_path"),
             "transcription": entry_data.get("transcription"),
             "has_voice": entry_data.get("has_voice", False)
