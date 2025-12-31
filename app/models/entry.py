@@ -40,3 +40,4 @@ class DiaryEntryResponse(BaseModel):
     voice_file_path: Optional[str] = None
     transcription: Optional[str] = None
     has_voice: bool = False
+    
