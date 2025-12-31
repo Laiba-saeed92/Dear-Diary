@@ -29,11 +29,13 @@ class DiaryService:
             "date": datetime.utcnow().strftime("%Y-%m-%d"),
             "timestamp": now,
             "mood": entry_data.get("mood"),
+            "tags": entry_data.get("tags", []),
             "voice_file_path": entry_data.get("voice_file_path"),
             "transcription": entry_data.get("transcription"),
             "has_voice": entry_data.get("has_voice", False)
         }
         
+        # Save to JSON storage
         created_entry = json_storage.create_entry(entry)
         
         # Create embedding for semantic search (async, won't block)
@@ -59,6 +61,7 @@ class DiaryService:
         tags: Optional[List[str]] = None
     ) -> List[Dict]:
         """Get all entries for a user with optional filters"""
+        # Get all entries for user from JSON storage
         entries = json_storage.get_entries_by_user(user_id)
         
         # Apply filters
@@ -85,7 +88,7 @@ class DiaryService:
         return filtered_entries[skip:skip+limit]
     
     async def get_entry(self, entry_id: str) -> Optional[Dict]:
-        """Get a specific entry"""
+        """Get a specific entry by ID"""
         entry = json_storage.get_entry_by_id(entry_id)
         if entry:
             # Track view history
@@ -125,6 +128,7 @@ class DiaryService:
             if value is not None:
                 existing[key] = value
         
+        # Save updated entry to JSON storage
         updated = json_storage.update_entry(entry_id, existing)
         
         # Update embedding if content changed
@@ -154,6 +158,8 @@ class DiaryService:
             raise ValueError(error_message)
         
         user_id = existing["user_id"]
+        
+        # Delete from JSON storage
         result = json_storage.delete_entry(entry_id)
         
         # Delete embedding

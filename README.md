@@ -2,14 +2,14 @@
 
 A FastAPI-based diary application with AI assistant and voice capabilities.
 
-## Prerequisites
+# Prerequisites
 
 - Python 3.9 or higher
 - pip (Python package manager)
 
-## Setup Instructions
+# Setup Instructions
 
-### Windows
+# Windows
 
 1. **Create and activate virtual environment:**h
 python -m venv venv
@@ -37,12 +37,12 @@ python main.pyOr using uvicorn directly:
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 The API will be available at: http://localhost:8000
 
-## API Documentation
+# API Documentation
 
 - **Swagger UI**: http://localhost:8000/docs
 - **ReDoc**: http://localhost:8000/redoc
 
-## Features
+# Features
 - User authentication (JWT tokens)
 - Text diary entries
 - Voice diary entries with transcription (Whisper AI)
