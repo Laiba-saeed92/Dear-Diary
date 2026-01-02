@@ -1,0 +1,25 @@
+# app/core/config.py
+from typing import Optional, List
+from  pydantic_settings import BaseSettings 
+class Settings(BaseSettings):
+    PROJECT_NAME: str = "Dear Diary"
+    SECRET_KEY: str
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+
+    MONGODB_URI: str
+    CORS_ORIGINS: list[str] = []
+    @property 
+    def cors_origins_list(self) -> List[str]:
+        if isinstance(self.CORS_ORIGINS, str):
+            return [origin.strip() for origin in self.CORS_ORIGINS.split(",")]
+        return self.CORS_ORIGINS
+
+    GEMINI_API_KEY: Optional[str] = None #Optional is good if Gemini features are not always enabled
+    USE_MONGODB: bool = True  # Set to True to use MongoDB nd False for JSON storage
+    #JSON_STORAGE_PATH: str = "app/db/json_storage.py"
+    class Config:
+        env_file = ".env"
+
+settings = Settings() # AS .env = storage raw text ,settings is the Python object that loads and exposes .env values
+#app/core/config.py connects Python to .env file because Python cannot read .env by itself.BaseSettings is the bridge

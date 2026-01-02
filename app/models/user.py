@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr, validator
 from typing import Optional
 
-class User(BaseModel):
+class User(BaseModel): #for user router responses
     id: str
     username: str
     email: str
@@ -10,23 +10,23 @@ class User(BaseModel):
     is_active: bool = True
     email_verified: bool = False
 
-class UserCreate(BaseModel):
+class UserCreate(BaseModel): #for auth router and service
     username: str
     email: EmailStr
     password: str
     full_name: Optional[str] = None
 
-class UserSignup(BaseModel):
+class UserSignup(BaseModel): #for auth  router n service
     username: str
     email: EmailStr
     password: str
     full_name: Optional[str] = None
 
-class UserLogin(BaseModel):
+class UserLogin(BaseModel): #also for auth router n service
     username: str
     password: str
 
-class UserUpdate(BaseModel):
+class UserUpdate(BaseModel):    #for user profile updation
     username: Optional[str] = None
     email: Optional[EmailStr] = None
     full_name: Optional[str] = None
