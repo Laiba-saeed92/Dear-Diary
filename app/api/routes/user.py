@@ -9,14 +9,14 @@ from app.services.email_service import email_service
 router = APIRouter(prefix="/users", tags=["Users"])
 
 @router.get("/me", response_model=User)
-async def get_current_user_info(
+async def get_current_user_by_id(
     current_user: User = Depends(get_current_active_user)
 ):
     """Get current user information, Requires authentication
     """
     return current_user
 
-@router.put("/profile", response_model=User)
+@router.put("/profile", response_model=User) #we will do  updation of profile here
 async def update_profile(
     user_update: UserUpdate,
     current_user: User = Depends(get_current_active_user)

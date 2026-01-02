@@ -29,3 +29,4 @@ async def health_check():
 if __name__ == "__main__":  #when you run uvicorn app.main:app --reload the Backend starts,All routers load (auth, users, entries, insights)
     import uvicorn          #and API becomes accessible
     uvicorn.run(app, host="0.0.0.0", port=8000, reload=True)
+    
