@@ -18,6 +18,13 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: Optional[str] = None #Optional is good if Gemini features are not always enabled
     USE_MONGODB: bool = True  # Set to True to use MongoDB nd False for JSON storage
     #JSON_STORAGE_PATH: str = "app/db/json_storage.py"
+     #Email / SMTP settings required for EmailService
+     ##This field may exist OR may be missing,If it is not set, the default is None, #Pydantic will not crash if .env doesn’t provide it
+    SMTP_HOST: Optional[str] = None 
+    SMTP_PORT: Optional[int] = None 
+    SMTP_USERNAME: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
+    FROM_EMAIL: Optional[str] = None
     class Config:
         env_file = ".env"
 

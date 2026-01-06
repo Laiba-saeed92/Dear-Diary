@@ -9,6 +9,7 @@ app = FastAPI(       #when you open http://127.0.0.1:8000/docs Shows app name an
     description="A diary application with AI assistant and voice capabilities",
     version="1.0.0"
 )
+
 app.add_middleware( #so this part is about who is allowed to talk to your backend,this lets your frontend freely communicate with backend.
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS, #This code gives your app a name and allows your frontend to safely talk to your backend without being blocked by the browser
@@ -16,6 +17,7 @@ app.add_middleware( #so this part is about who is allowed to talk to your backen
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 app.include_router(api_router, prefix="/api/v1") #it will include all routes defined in api_v1.py file in api
 
 @app.get("/") #it Confirms API is running it helps developers quickly verify the backend is alive
