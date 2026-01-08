@@ -2,7 +2,7 @@ from typing import List, Dict, Optional
 from datetime import datetime, timedelta
 import uuid
 from app.core.config import settings
-#from app.services.history_service import history_service
+from app.utils.serialize import serialize_doc , deserialize_doc
 #from app.services.assistant_service import assistant_service
 
 if settings.USE_MONGODB:
@@ -31,19 +31,25 @@ class DiaryService:
             "date": datetime.utcnow().strftime("%Y-%m-%d"),
             "timestamp": now,
             "mood": entry_data.get("mood"),
-            "tags": entry_data.get("tags", []),
             "voice_file_path": entry_data.get("voice_file_path"),
             "transcription": entry_data.get("transcription"),
             "has_voice": entry_data.get("has_voice", False)
         }
         
         if settings.USE_MONGODB:
-            entry["_id"] = entry.pop("id")
-            entry_collection.insert_one(entry)
-            entry["id"] = entry.pop("_id")
-            created_entry = entry
+            # Convert id -> _id before inserting
+         entry_to_insert = deserialize_doc(entry)
+
+#Insert into MongoDB
+         result = await  entry_collection.insert_one(entry_to_insert)
+
+#Attach the generated _id
+         entry_to_insert["_id"] = result.inserted_id
+
+#Serialize for returning (convert _id -> id)
+         created_entry = serialize_doc(entry_to_insert)
         else:
-            created_entry = json_storage.create_entry(entry)
+         created_entry = json_storage.create_entry(entry)
         
         '''try:
             text_for_embedding = f"{entry.get('title', '')} {entry.get('content', '')}"
@@ -51,18 +57,17 @@ class DiaryService:
         except:
             pass'''
         
-        #await history_service.create_history_entry(user_id, "created", entry_id)
-        #return created_entry
+        
     
     async def get_user_entries(
         self, user_id: str, skip: int = 0, limit: int = 100,
         date_from: Optional[str] = None, date_to: Optional[str] = None,
-        mood: Optional[str] = None, tags: Optional[List[str]] = None
+        mood: Optional[str] = None
     ) -> List[Dict]:
         if settings.USE_MONGODB:
             entries = list(entry_collection.find({"user_id": user_id}).sort("timestamp", -1))
-            for entry in entries:
-                entry["id"] = entry.pop("_id")
+            entries = [serialize_doc(entry) async for entry in entries]
+               
         else:
             entries = json_storage.get_entries_by_user(user_id)
         
@@ -84,19 +89,16 @@ class DiaryService:
         if settings.USE_MONGODB:
             entry = entry_collection.find_one({"_id": entry_id})
             if entry:
-                entry["id"] = entry.pop("_id")
+                entry = serialize_doc(entry)
         else:
             entry = json_storage.get_entry_by_id(entry_id)
         
-        #if entry:
-            #await history_service.create_history_entry(entry["user_id"], "viewed", entry_id)
-        #return entry
     
     async def can_modify_entry(self, entry_id: str) -> tuple[bool, Optional[str]]:
         if settings.USE_MONGODB:
             entry = entry_collection.find_one({"_id": entry_id})
             if entry:
-                entry["id"] = entry.pop("_id")
+                entry = serialize_doc(entry)
         else:
             entry = json_storage.get_entry_by_id(entry_id)
         
@@ -113,7 +115,7 @@ class DiaryService:
         if settings.USE_MONGODB:
             existing = entry_collection.find_one({"_id": entry_id})
             if existing:
-                existing["id"] = existing.pop("_id")
+                existing = serialize_doc(existing)
         else:
             existing = json_storage.get_entry_by_id(entry_id)
         
@@ -146,15 +148,13 @@ class DiaryService:
             except:
                 pass'''
         
-        #if updated:
-            #await history_service.create_history_entry(existing["user_id"], "updated", entry_id)
-        #return updated
+    
     
     async def delete_entry(self, entry_id: str) -> bool:
         if settings.USE_MONGODB:
             existing = entry_collection.find_one({"_id": entry_id})
             if existing:
-                existing["id"] = existing.pop("_id")
+                existing = serialize_doc(existing)
         else:
             existing = json_storage.get_entry_by_id(entry_id)
         
@@ -180,19 +180,18 @@ class DiaryService:
         except:
             pass
         
-        #if deleted:
-           # await history_service.create_history_entry(user_id, "deleted", entry_id)
-        #return deleted
-    
-    async def get_entry_by_date(self, user_id: str, date: str) -> Optional[Dict]:
+        
+
+    '''async def get_entry_by_date(self, user_id: str, date: str) -> Optional[Dict]:
         if settings.USE_MONGODB:
             entry = entry_collection.find_one({"user_id": user_id, "date": date})
             if entry:
-                entry["id"] = entry.pop("_id")
+                existing = serialize_doc(existing)
         else:
             entries = json_storage.get_entries_by_user(user_id)
             entry = next((e for e in entries if e.get("date") == date), None)
         return entry
+    
     
     async def get_entry_count(self, user_id: str) -> int:
         if settings.USE_MONGODB:
@@ -200,28 +199,9 @@ class DiaryService:
         else:
             entries = json_storage.get_entries_by_user(user_id)
             count = len(entries)
-        return count
+        return count'''
     
-    async def get_entry_modifiable_status(self, entry_id: str) -> Dict:
-        if settings.USE_MONGODB:
-            entry = entry_collection.find_one({"_id": entry_id})
-            if entry:
-                entry["id"] = entry.pop("_id")
-        else:
-            entry = json_storage.get_entry_by_id(entry_id)
-        
-        if not entry:
-            return {"can_modify": False, "message": "Entry not found"}
-        
-        can_modify = self._is_within_24_hours(entry.get("timestamp", ""))
-        entry_time = datetime.fromisoformat(entry.get("timestamp", "").replace("Z", "+00:00"))
-        hours_since_creation = (datetime.utcnow().replace(tzinfo=entry_time.tzinfo) - entry_time).total_seconds() / 3600
-        
-        return {
-            "can_modify": can_modify,
-            "created_at": entry.get("timestamp"),
-            "hours_since_creation": round(hours_since_creation, 2),
-            "message": "Entry can be modified" if can_modify else f"Entry can only be modified within 24 hours of creation. {round(24 - hours_since_creation, 2)} hours have passed."
-        }
+    
+    
 
 diary_service = DiaryService()

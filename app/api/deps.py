@@ -1,8 +1,14 @@
 from fastapi import Depends, HTTPException, status
 from app.core.security import verify_token
-from app.services.user_service import user_service
 from app.core.security import oauth2_scheme
-#from app.services.email_service import email_service
+from app.services.email_service import email_service
+from app.db.database import user_collection
+from app.services.user_service import UserService
+user_service = UserService(user_collection, email_service)
+
+# Optional: provide as FastAPI dependency
+def get_user_service():
+    return user_service
 
 async def get_current_user(token: str = Depends(oauth2_scheme)):
     user_id = verify_token(token)

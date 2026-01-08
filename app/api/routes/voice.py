@@ -4,7 +4,7 @@ from app.api.deps import get_current_active_user
 from app.services.voice_service import voice_service
 from app.models.user import User
 from app.models.voice import VoiceEntry
-router= APIRouter(prefix="/voice", tags=["voice"])
+router= APIRouter()
 @router.post("/upload-audio",  response_model=VoiceEntry, status_code=status.HTTP_201_CREATED)
 async def upload_audio_file(
     audio_file:UploadFile=File(...),

@@ -26,7 +26,7 @@ class DiaryEntryUpdate(BaseModel):
     mood: Optional[str] = None
     
 
-    #If you didn’t use Optional and kept them as just str, FastAPI would require the user to provide all three fields every time they update, which doesn’t make sense for updates.
+#If you didn’t use Optional and kept them as just str, FastAPI would require the user to provide all three fields every time they update, which doesn’t make sense for updates.
     
 
 class DiaryEntryResponse(BaseModel):

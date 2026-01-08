@@ -1,13 +1,16 @@
 # app/core/config.py
 from typing import Optional, List
+from pydantic import Field
 from  pydantic_settings import BaseSettings 
+
+
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Dear Diary"
-    SECRET_KEY: str
+    SECRET_KEY: str = Field(..., alias='SECRET_KEY')  # No default, must be set in .env
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
 
-    MONGODB_URI: str
+    MONGODB_URI: str = Field(..., alias='MONGODB_URI')  # No default, must be set in .env
     CORS_ORIGINS: list[str] = []
     @property 
     def cors_origins_list(self) -> List[str]:
@@ -20,13 +23,16 @@ class Settings(BaseSettings):
     #JSON_STORAGE_PATH: str = "app/db/json_storage.py"
      #Email / SMTP settings required for EmailService
      ##This field may exist OR may be missing,If it is not set, the default is None, #Pydantic will not crash if .env doesn’t provide it
-    SMTP_HOST: Optional[str] = None 
-    SMTP_PORT: Optional[int] = None 
-    SMTP_USERNAME: Optional[str] = None
-    SMTP_PASSWORD: Optional[str] = None
-    FROM_EMAIL: Optional[str] = None
     class Config:
         env_file = ".env"
 
 settings = Settings() # AS .env = storage raw text ,settings is the Python object that loads and exposes .env values
 #app/core/config.py connects Python to .env file because Python cannot read .env by itself.BaseSettings is the bridge
+
+
+# '''SMTP_HOST: Optional[str] = None 
+#     SMTP_PORT: Optional[int] = None 
+#     SMTP_USERNAME: Optional[str] = None
+#     SMTP_PASSWORD: Optional[str] = None
+#     FROM_EMAIL: Optional[str] = None
+#     '''
