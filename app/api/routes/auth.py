@@ -5,8 +5,8 @@ from app.models.user import (
     VerifyResetCodeRequest, ResetPasswordRequest
 )
 from app.api.deps import get_user_service
-from app.services.user_service import UserService
-
+from app.services.user_service import UserService, send_account_email
+from fastapi import BackgroundTasks
 #Auth router often skips response models bcz auth responses are usually Just messages, tokens, documents api outputs
 #Request models are REQUIRED tells What data the user sends and Response models are OPTIONAL tellsWhat data the API returns,Shapes the response and Hides extra fields
 router = APIRouter()
@@ -16,7 +16,7 @@ router = APIRouter()
 @router.post("/signup", status_code=status.HTTP_201_CREATED)
 async def signup(user_signup: UserSignup, service: UserService = Depends(get_user_service)):
     """ user signup endpoint"""
-    await service.signup(user_signup)
+    await service.signup(user_signup, BackgroundTasks)
     return {
         "message": "User signed up successfully. we've sent a 4-digit verification code to your provided email. Enter the code below to verify your email address."
     }
@@ -52,3 +52,14 @@ async def reset_password(reset_password: ResetPasswordRequest, service: UserServ
 
     await service.reset_password(reset_password.email, reset_password.new_password)
     return {"message": "Password reset successfully"}
+
+
+@router.get("/test-email")
+async def test_email(background_tasks: BackgroundTasks):
+    await send_account_email(
+        background_tasks,
+        "shayanumar5555@gmail.com",
+        "Test Email",
+        "SMTP is working!"
+    )
+    return {"message": "Test email sent"}

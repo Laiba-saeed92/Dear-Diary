@@ -2,20 +2,45 @@
 from typing import Optional, Dict
 from datetime import datetime, timedelta
 import secrets
-from passlib.context import CryptContext
-from fastapi import HTTPException
+from fastapi import HTTPException, BackgroundTasks
 from app.services.email_service import email_service
 from app.db.database import user_collection
 from app.core.security import create_access_token
 from app.utils.serialize import serialize_doc
+import bcrypt
+#from app.utils.email_utils import send_account_email
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto") #for password hashing
+
+try:
+    from fastapi_mail import FastMail, MessageSchema
+    from app.core.config import conf
+except Exception as e:
+    print("Unable to import fastapi mail")
+
+
+fm = FastMail(conf)
+
+async def send_account_email(background_tasks, to_email: str, subject: str, body: str):
+    """
+    Sends an email asynchronously using FastMail + BackgroundTasks.
+    """
+    message = MessageSchema(
+        subject=subject,
+        recipients=[to_email],
+        body=body,
+        subtype="plain"
+    )
+    background_tasks.add_task(fm.send_message, message)
+
+
+
 
 class UserService:
     # --- Initialize service ---
     def __init__(self, user_collection, email_service):
         self.user_collection = user_collection
         self.email_service = email_service
+        # self.background_tasks = BackgroundTasks
 
     # --- USER FUNCTIONS ---
     async def get_user_by_id(self, user_id: str) -> Optional[Dict]:
@@ -25,7 +50,7 @@ class UserService:
             user.pop("password", None)
         return serialize_doc(user) if user else None
 
-    async def get_user_by_email(email: str, self) -> Optional[Dict]: 
+    async def get_user_by_email(self ,email: str) -> Optional[Dict]: 
         """Get user by email"""
         user = await self.user_collection.find_one({"email": email})
         if user:
@@ -39,31 +64,40 @@ class UserService:
             users.append(serialize_doc(user))
         return users
 
-    # --- AUTH FUNCTIONS ---
+    # AUTH FUNCTIONS
     #signup
-    async def signup(self, user_signup):
+    async def signup(self, user_signup, background_task: BackgroundTasks):
         """User signup endpoint logic"""
-        
-        print("test", user_signup)
-        existing = self.user_collection.find_one({"email": user_signup.email})
+        user_data = user_signup.dict()
+        existing = self.user_collection.find_one({"email": user_data["email"]})
         if existing:
             raise HTTPException(status_code=400, detail="Email already registered")
 
+        salt = bcrypt.gensalt(10)
+        hashed_password = bcrypt.hashpw(user_data["password"].encode('utf-8'), salt)
         code = str(secrets.randbelow(9000) + 1000)  # 4-digit code
-
         user = {
-            "email": user_signup.email,
-            "password": user_signup.password,
-            "first_name": user_signup.first_name,
-            "last_name": user_signup.last_name,
-            "email_verified": False,
-            "signup_code": code,
-            "created_at": datetime.utcnow()
-        }
+        "email": user_data["email"],
+        "password": hashed_password.decode("utf-8"),
+        "first_name": user_data["first_name"],
+        "last_name": user_data["last_name"],
+        "email_verified": False,
+        "signup_code": code,
+        "is_deleted": False,
+        "created_at": datetime.utcnow(),
+        "updated_at": datetime.utcnow()
+    }
 
+        try:
+            await send_account_email(background_task, user_data["email"],"User Account Created", f"Hello {user_data['first_name']} your OTP is: {code}")
+        except Exception as e:
+            raise HTTPException(400, detail="unable to send otp to user")
+    
+        
         self.user_collection.insert_one(user)
-        self.email_service.send_verification_code(user_signup.email, code)
-
+        return {"message": "Signup successful. Check your email for OTP."}
+        # self.email_service.send_verification_code(user_data["email"], code)
+        
     #verify signup
     async def verify_signup_email(self, email: str, code: str):
         """Verify email endpoint logic"""
@@ -78,20 +112,26 @@ class UserService:
                 "$unset": {"signup_code": ""} # remove code after verification
             }
         )
+        
 
     #Login
-    async def login(self, email: str, password: str):
+    async def login(self, email: str, password: str): #
         """Login endpoint logic"""
         user = await self.user_collection.find_one({"email": email})
         if not user:
             raise HTTPException(status_code=401, detail="Invalid credentials")
-        if not pwd_context.verify(password, user["password"]):
+        if not bcrypt.checkpw(      #always use bcrypt.checkpw() in login.
+            password.encode("utf-8"),
+            user["password"].encode("utf-8")
+         ):
             raise HTTPException(status_code=401, detail="Invalid credentials")
         if not user.get("email_verified"):
             raise HTTPException(status_code=403, detail="Email not verified")
 
         token = create_access_token({"sub": str(user["_id"])})
         return {"access_token": token, "token_type": "bearer"}
+
+
 
     #Forgot password -> send reset code
     async def send_reset_code(self, email: str):
@@ -128,7 +168,13 @@ class UserService:
         user = await self.user_collection.find_one({"email": email})
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
+        #hash new password using bcrypt (same as signup)
+        salt = bcrypt.gensalt(10)
+        hashed_password = bcrypt.hashpw(
+        new_password.encode("utf-8"),
+        salt
+        ).decode("utf-8")
         await self.user_collection.update_one(
             {"_id": user["_id"]},
-            {"$set": {"password": pwd_context.hash(new_password)}, "$unset": {"reset_code": ""}}
+            {"$set": {"password": hashed_password}, "$unset": {"reset_code": ""}}
         )
