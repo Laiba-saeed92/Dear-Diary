@@ -11,7 +11,7 @@ import bcrypt
 #from app.utils.email_utils import send_account_email
 
 
-try:
+'''try:
     from fastapi_mail import FastMail, MessageSchema
     from app.core.config import conf
 except Exception as e:
@@ -31,7 +31,7 @@ async def send_account_email(background_tasks, to_email: str, subject: str, body
         subtype="plain"
     )
     background_tasks.add_task(fm.send_message, message)
-
+'''
 
 
 
@@ -66,8 +66,10 @@ class UserService:
 
     # AUTH FUNCTIONS
     #signup
-    async def signup(self, user_signup, background_task: BackgroundTasks):
-        """User signup endpoint logic"""
+    async def signup(self, user_signup):
+        """User signup endpoint logic 
+        
+        """
         user_data = user_signup.dict()
         existing = self.user_collection.find_one({"email": user_data["email"]})
         if existing:
@@ -88,43 +90,56 @@ class UserService:
         "updated_at": datetime.utcnow()
     }
 
-        try:
+        '''try:
             await send_account_email(background_task, user_data["email"],"User Account Created", f"Hello {user_data['first_name']} your OTP is: {code}")
         except Exception as e:
-            raise HTTPException(400, detail="unable to send otp to user")
-    
+            raise HTTPException(400, detail="unable to send otp to user")'''
         
         self.user_collection.insert_one(user)
-        return {"message": "Signup successful. Check your email for OTP."}
-        # self.email_service.send_verification_code(user_data["email"], code)
+        await self.email_service.send_verification_code(user_data["email"], code)
+        print("verification code sent")
+        
         
     #verify signup
-    async def verify_signup_email(self, email: str, code: str):
-        """Verify email endpoint logic"""
-        user = await self.user_collection.find_one({"email": email})
-        if not user or user.get("signup_code") != code:
+    def verify_signup_email(self, email: str, code: str):
+        """Verify email endpoint logic (PyMongo safe)"""
+        # Get the user
+        user = self.user_collection.find_one({"email": email})
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
+
+        # Check OTP code
+        if user.get("signup_code") != code:
             raise HTTPException(status_code=400, detail="Invalid verification code")
 
-        await self.user_collection.update_one(
+        # Mark email verified
+        self.user_collection.update_one(
             {"_id": user["_id"]},
             {
                 "$set": {"email_verified": True},
-                "$unset": {"signup_code": ""} # remove code after verification
+                "$unset": {"signup_code": ""}
             }
         )
+
+        return {"message": "Email verified successfully"}
+    
+
         
 
     #Login
-    async def login(self, email: str, password: str): #
+    def login(self, email: str, password: str): 
         """Login endpoint logic"""
-        user = await self.user_collection.find_one({"email": email})
+        user = self.user_collection.find_one({"email": email})
+        
         if not user:
             raise HTTPException(status_code=401, detail="Invalid credentials")
+        
         if not bcrypt.checkpw(      #always use bcrypt.checkpw() in login.
             password.encode("utf-8"),
             user["password"].encode("utf-8")
          ):
             raise HTTPException(status_code=401, detail="Invalid credentials")
+        
         if not user.get("email_verified"):
             raise HTTPException(status_code=403, detail="Email not verified")
 
@@ -136,45 +151,53 @@ class UserService:
     #Forgot password -> send reset code
     async def send_reset_code(self, email: str):
         """Send password reset code"""
-        user = await self.user_collection.find_one({"email": email})
+        user = self.user_collection.find_one({"email": email})
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
         code = str(secrets.randbelow(9000) + 1000)
-        await self.user_collection.update_one(
+        self.user_collection.update_one(
             {"_id": user["_id"]},
             {"$set": {"reset_code": code, "reset_code_used": False}}
         )
+        # 3. Send email
+        if not hasattr(self.email_service, "send_password_reset_code"):
+          raise RuntimeError("EmailService.send_password_reset_code not implemented")
+
         await self.email_service.send_password_reset_code(email, code)
 
+
+
     #Verify reset code
-    async def verify_reset_code(self, email: str, code: str):
+    def verify_reset_code(self, email: str, code: str):
         """Verify reset code endpoint"""
-        user = await self.user_collection.find_one({
+        user = self.user_collection.find_one({
             "email": email,
             "reset_code": code,
             "reset_code_used": False
         })
         if not user:
             raise HTTPException(status_code=400, detail="Invalid verification code")
-        await self.user_collection.update_one(
+        self.user_collection.update_one(
             {"_id": user["_id"]},
             {"$set": {"reset_code_used": True}}
         )
 
     #Reset password
-    async def reset_password(self, email: str, new_password: str):
+    def reset_password(self, email: str,reset_code: str, new_password: str):
         """Reset password endpoint logic"""
-        user = await self.user_collection.find_one({"email": email})
+        user = self.user_collection.find_one({
+        "email": email,
+        "reset_code": reset_code})
         if not user:
-            raise HTTPException(status_code=404, detail="User not found")
+            raise HTTPException(status_code=400, detail="Invalid email or reset code")
         #hash new password using bcrypt (same as signup)
         salt = bcrypt.gensalt(10)
         hashed_password = bcrypt.hashpw(
         new_password.encode("utf-8"),
         salt
         ).decode("utf-8")
-        await self.user_collection.update_one(
+        self.user_collection.update_one(
             {"_id": user["_id"]},
             {"$set": {"password": hashed_password}, "$unset": {"reset_code": ""}}
         )

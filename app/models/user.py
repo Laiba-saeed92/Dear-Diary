@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, field_validator, Field
+from pydantic import BaseModel, EmailStr, field_validator, Field, model_validator
 from typing import Optional
 
 class User(BaseModel): #for user router responses
@@ -63,14 +63,16 @@ class VerifyResetCodeRequest(BaseModel): #code sent to the provided email for re
 
 class ResetPasswordRequest(BaseModel): #after verifying code user can reset password
     email: EmailStr
+    reset_code: str
     new_password: str = Field(min_length=6)
     confirm_password: str = Field(min_length=6)
 
-    @field_validator('confirm_password')
-    def passwords_match(cls, v, values):
-        if 'new_password' in values and v != values['new_password']:
-            raise ValueError('Passwords do not match')
-        return v
+    
+    @model_validator(mode="after")
+    def passwords_match(self):
+        if self.new_password != self.confirm_password:
+            raise ValueError("Passwords do not match")
+        return self
 
 
 #class EmailVerificationCode(BaseModel):
