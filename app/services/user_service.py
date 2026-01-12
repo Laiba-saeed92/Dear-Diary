@@ -8,31 +8,8 @@ from app.db.database import user_collection
 from app.core.security import create_access_token
 from app.utils.serialize import serialize_doc
 import bcrypt
+import asyncio
 #from app.utils.email_utils import send_account_email
-
-
-'''try:
-    from fastapi_mail import FastMail, MessageSchema
-    from app.core.config import conf
-except Exception as e:
-    print("Unable to import fastapi mail")
-
-
-fm = FastMail(conf)
-
-async def send_account_email(background_tasks, to_email: str, subject: str, body: str):
-    """
-    Sends an email asynchronously using FastMail + BackgroundTasks.
-    """
-    message = MessageSchema(
-        subject=subject,
-        recipients=[to_email],
-        body=body,
-        subtype="plain"
-    )
-    background_tasks.add_task(fm.send_message, message)
-'''
-
 
 
 class UserService:
@@ -43,61 +20,82 @@ class UserService:
         # self.background_tasks = BackgroundTasks
 
     # --- USER FUNCTIONS ---
-    async def get_user_by_id(self, user_id: str) -> Optional[Dict]:
+    def get_user_by_id(self, user_id: str) -> Optional[Dict]:
         """Get user by ID, excluding password"""
-        user = await self.user_collection.find_one({"_id": user_id})
+        user = self.user_collection.find_one({"_id": user_id})
         if user:
             user.pop("password", None)
         return serialize_doc(user) if user else None
 
-    async def get_user_by_email(self ,email: str) -> Optional[Dict]: 
+    def get_user_by_email(self ,email: str) -> Optional[Dict]: 
         """Get user by email"""
-        user = await self.user_collection.find_one({"email": email})
+        user = self.user_collection.find_one({"email": email})
         if user:
             user.pop("password", None)
         return serialize_doc(user) if user else None
 
-    async def get_all_users(self):  # admins only
+    def get_all_users(self):  # admins only
         """Return all users excluding passwords"""
         users = []
-        async for user in self.user_collection.find({}, {"password": 0}):
+        for user in self.user_collection.find({}, {"password": 0}):
             users.append(serialize_doc(user))
         return users
 
     # AUTH FUNCTIONS
     #signup
+   
     async def signup(self, user_signup):
-        """User signup endpoint logic 
-        
-        """
         user_data = user_signup.dict()
-        existing = self.user_collection.find_one({"email": user_data["email"]})
+
+        #Check if user exists (PyMongo in thread)
+        existing = await asyncio.to_thread(
+            self.user_collection.find_one,
+            {"email": user_data["email"]}
+        )
+
         if existing:
             raise HTTPException(status_code=400, detail="Email already registered")
 
+        #Hash password
         salt = bcrypt.gensalt(10)
-        hashed_password = bcrypt.hashpw(user_data["password"].encode('utf-8'), salt)
-        code = str(secrets.randbelow(9000) + 1000)  # 4-digit code
-        user = {
-        "email": user_data["email"],
-        "password": hashed_password.decode("utf-8"),
-        "first_name": user_data["first_name"],
-        "last_name": user_data["last_name"],
-        "email_verified": False,
-        "signup_code": code,
-        "is_deleted": False,
-        "created_at": datetime.utcnow(),
-        "updated_at": datetime.utcnow()
-    }
+        hashed_password = bcrypt.hashpw(
+            user_data["password"].encode("utf-8"),
+            salt
+        )
 
-        '''try:
-            await send_account_email(background_task, user_data["email"],"User Account Created", f"Hello {user_data['first_name']} your OTP is: {code}")
-        except Exception as e:
-            raise HTTPException(400, detail="unable to send otp to user")'''
-        
-        self.user_collection.insert_one(user)
-        await self.email_service.send_verification_code(user_data["email"], code)
+        #Generate verification code
+        code = str(secrets.randbelow(9000) + 1000)
+
+        user = {
+            "email": user_data["email"],
+            "password": hashed_password.decode("utf-8"),
+            "first_name": user_data["first_name"],
+            "last_name": user_data["last_name"],
+            "email_verified": False,
+            "signup_code": code,
+            "is_deleted": False,
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
+        }
+
+        #Insert user (ONLY ONCE)
+        await asyncio.to_thread(
+            self.user_collection.insert_one,
+            user
+        )
+
+        #Send email (async email service)
+        await self.email_service.send_verification_code(
+            user_data["email"],
+            code
+        )
+
         print("verification code sent")
+
+        return {
+            "message": "User registered successfully. Verification code sent."
+        }
+
         
         
     #verify signup

@@ -26,7 +26,7 @@ async def get_all_users(service: UserService = Depends(get_user_service)):
     """
     Get all users; mainly for admin purposes.
     """
-    return await service.get_all_users()
+    return service.get_all_users()
 
 
 @router.delete("/me")
@@ -35,7 +35,7 @@ async def delete_current_user(
     service: UserService = Depends(get_user_service)
 ):
     """ Delete logged-in user (soft delete), requires authentication """
-    deleted = await service.soft_delete_user(current_user["id"])
+    deleted = service.soft_delete_user(current_user["id"])
     if not deleted:
         raise HTTPException(status_code=404, detail="User not found")
     return {"message": "User deleted successfully"}
@@ -58,7 +58,7 @@ async def update_profile(
             detail="No fields provided to update"
         )
 
-    updated_user = await service.update_user(
+    updated_user = service.update_user(
         user_id=current_user.id,
         update_data=update_data
     )
@@ -70,8 +70,8 @@ async def update_profile(
         )
 
     if "email" in update_data:
-        code = await service.generate_verification_code(updated_user["email"])
-        await email_service.send_verification_code(updated_user["email"], code)
+        code = service.generate_verification_code(updated_user["email"])
+        email_service.send_verification_code(updated_user["email"], code)
 
         return {
             **updated_user,
@@ -100,7 +100,7 @@ async def change_password(
         )
 
     try:
-        success = await service.change_password(
+        success = service.change_password(
             current_user.id,
             password_change.current_password,
             password_change.new_password
@@ -128,7 +128,7 @@ async def update_notifications(
     Enable or disable notifications
     Only logged-in users can access
     """
-    return await service.update_notification(current_user["id"], enabled)
+    return service.update_notification(current_user["id"], enabled)
 
 
 @router.post("/sign-out")
