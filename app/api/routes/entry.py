@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from typing import List, Optional
 from app.services.entry_service import diary_service
 from app.models.entry import DiaryEntryCreate, DiaryEntryUpdate, DiaryEntryResponse
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, get_current_user
 from app.models.user import User
 
 router = APIRouter()

@@ -1,5 +1,6 @@
 from pydantic import BaseModel, EmailStr, field_validator, Field, model_validator
 from typing import Optional
+from datetime import datetime
 
 class User(BaseModel): #for user router responses
     id: str
@@ -7,9 +8,11 @@ class User(BaseModel): #for user router responses
     last_name: str
     email: str
     password: str
-    created_at: str
+    created_at: datetime
     is_active: bool = True
+    is_deleted: bool = False
     email_verified: bool = False
+    deleted_at: Optional[datetime] = None
     
 class UserUpdate(BaseModel):    #for user profile updation
     first_name: Optional[str]= None
@@ -21,11 +24,11 @@ class PasswordChange(BaseModel): #for user change password
     new_password: str
     confirm_new_password: str
     
-    @field_validator('confirm_new_password')
+    '''@field_validator('confirm_new_password')
     def passwords_match(cls, v, values):
         if 'new_password' in values and v != values['new_password']:
             raise ValueError('Passwords do not match')
-        return v
+        return v'''
 
 class UserCreate(BaseModel): #for auth router and service
     first_name: str

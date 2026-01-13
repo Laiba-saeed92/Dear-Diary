@@ -5,20 +5,24 @@ from typing import Optional
 from jose import jwt, JWTError
 from passlib.context import CryptContext
 from app.core.config import settings
-from fastapi.security import OAuth2PasswordBearer
+from fastapi import HTTPException, Depends
+from fastapi import status
+#from fastapi.security import OAuth2PasswordBearer
 
 # Security is a toolbox (hash password, verify password, create token, verify token)
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login") #oken extraction method
+#oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login") #oken extraction method
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
+bearer_scheme = HTTPBearer()
 
-# 1. Password hashing
+''' 1. Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    return pwd_context.verify(plain_password, hashed_password)'''
 
 # 2. JWT settings
 SECRET_KEY = settings.SECRET_KEY
@@ -30,34 +34,31 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60 #You could set access token to last days/weeks 
 If everything is correct → backend creates a new token using create_access_token.Backend returns the token to the user.: at this point, theres nothing to verify yet. The user hasn’t sent a token before — they are just requesting it.
 '''
 
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None): #data → payload, e.g., {"sub": user_id}
+# Create JWT token
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(days=7)
+    expire = datetime.utcnow() + (expires_delta if expires_delta else timedelta(days=7))
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-def verify_token(token: str): #verify_token is used after login, for protected routes when Writing a diary entry, Updating profile settings when req goes
+
+# Verify token and get user_id
+
+def verify_token(credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)) -> str:
     """
-    Frontend sends request:
-    POST /entries (request)
-    Authorization: Bearer <access_token>
-    Backend uses verify_token to check Is the token valid?Is it signed by our backend?Has it expired?
-    If valid → backend extracts user ID from token (payload["sub"]) and allows the request,If invalid -> backend rejects request
-    Verify JWT access token and return payload
+    Decode JWT token and return user_id ('sub').
+    Used for all protected routes.
     """
+    
+    print("uik")
+    token = credentials.credentials
     try:
-        payload = jwt.decode( #json web token is a small secure pass that proves who you are after you log in.
-            token,
-            SECRET_KEY, #secret key only backend knows
-            algorithms=[ALGORITHM] #Header says how the token was created
-        )
-        return payload #Payload contains data about the user:sub → who the user is user_id and exp → when token expires
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        user_id = payload.get("sub")
+        if user_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+        return user_id
     except JWTError:
-        return None
-'''At login: the user doesnt have a token yet → nothing to verify
- After login: every request will carry the token, which must be verified
- So verify_token is not for login, it’s for all requests after login.'''
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
