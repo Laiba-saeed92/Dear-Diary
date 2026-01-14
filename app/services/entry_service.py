@@ -2,67 +2,87 @@ from typing import List, Dict, Optional
 from datetime import datetime, timedelta
 import uuid
 from app.core.config import settings
-#from app.services.history_service import history_service
+from app.utils.serialize import serialize_doc , deserialize_doc
 #from app.services.assistant_service import assistant_service
-
-if settings.USE_MONGODB:
-    from app.db.database import entry_collection
-else:
-    from app.db.json_storage import json_storage
+from app.db.database import entry_collection
+from app.db.json_storage import json_storage
+from bson import ObjectId
+from datetime import datetime, timedelta, timezone
+from fastapi import HTTPException
+from typing import Optional, Tuple
 
 class DiaryService:
+ 
+
     def _is_within_24_hours(self, entry_timestamp: str) -> bool:
         try:
-            entry_time = datetime.fromisoformat(entry_timestamp.replace("Z", "+00:00"))
-            now = datetime.utcnow().replace(tzinfo=entry_time.tzinfo)
-            return (now - entry_time) <= timedelta(hours=24)
-        except:
+        # Parse string timestamp to aware UTC datetime
+            created_at = datetime.fromisoformat(entry_timestamp.replace("Z", "+00:00"))
+
+        # Get current UTC time as aware datetime
+            now = datetime.now(timezone.utc)
+
+        # Check if difference is <= 24 hours
+            return now - created_at <= timedelta(hours=24)
+
+        except Exception as e:
+            print("Error in _is_within_24_hours:", e)
             return False
+
     
-    async def create_entry(self, user_id: str, entry_data: Dict) -> Dict:
-        entry_id = f"entry_{uuid.uuid4().hex[:8]}"
-        now = datetime.utcnow().isoformat() + "Z"
+    def create_entry(self, user_id: str, entry_data: Dict) -> Dict:
+        #entry_id = f"entry_{uuid.uuid4().hex[:8]}"   #takes the first 8 characters of that hex string
+        now = datetime.utcnow(timezone.utc).isoformat() + "Z"  #gets the current UTC date and time.
         
         entry = {
-            "id": entry_id,
+            
             "user_id": user_id,
             "title": entry_data.get("title", ""),
             "content": entry_data.get("content", ""),
-            "date": datetime.utcnow().strftime("%Y-%m-%d"),
-            "timestamp": now,
+            "created_at": now,
+            "updated_at":now,
             "mood": entry_data.get("mood"),
-            "tags": entry_data.get("tags", []),
             "voice_file_path": entry_data.get("voice_file_path"),
             "transcription": entry_data.get("transcription"),
             "has_voice": entry_data.get("has_voice", False)
         }
         
         if settings.USE_MONGODB:
-            entry["_id"] = entry.pop("id")
-            entry_collection.insert_one(entry)
-            entry["id"] = entry.pop("_id")
-            created_entry = entry
+            # Convert id -> _id before inserting
+        #   entry_to_insert = deserialize_doc(entry)
+
+#Insert into MongoDB
+          result = entry_collection.insert_one(entry)
+          new_entry = entry_collection.find_one({"_id": result.inserted_id})
+          
+          print("anything",result.inserted_id)
+
+#Attach the generated _id
+        #   entry["_id"] = result.inserted_id
+
+#Serialize for returning (convert _id -> id)
+          created_entry = serialize_doc(new_entry)
         else:
-            created_entry = json_storage.create_entry(entry)
+          created_entry = json_storage.create_entry(entry)
+        return created_entry
         
-        '''try:
+    '''try:
             text_for_embedding = f"{entry.get('title', '')} {entry.get('content', '')}"
             await assistant_service.create_entry_embedding(entry_id, text_for_embedding)
         except:
             pass'''
         
-        #await history_service.create_history_entry(user_id, "created", entry_id)
-        #return created_entry
+        
     
-    async def get_user_entries(
+    def get_user_entries(
         self, user_id: str, skip: int = 0, limit: int = 100,
         date_from: Optional[str] = None, date_to: Optional[str] = None,
-        mood: Optional[str] = None, tags: Optional[List[str]] = None
+        mood: Optional[str] = None
     ) -> List[Dict]:
         if settings.USE_MONGODB:
             entries = list(entry_collection.find({"user_id": user_id}).sort("timestamp", -1))
-            for entry in entries:
-                entry["id"] = entry.pop("_id")
+            entries = [serialize_doc(entry)  for entry in entries]
+               
         else:
             entries = json_storage.get_entries_by_user(user_id)
         
@@ -74,46 +94,66 @@ class DiaryService:
             filtered_entries = [e for e in filtered_entries if e.get("date") <= date_to]
         if mood:
             filtered_entries = [e for e in filtered_entries if e.get("mood") == mood]
-        if tags:
-            filtered_entries = [e for e in filtered_entries if any(tag in e.get("tags", []) for tag in tags)]
+    
         
         filtered_entries.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
         return filtered_entries[skip:skip+limit]
     
-    async def get_entry(self, entry_id: str) -> Optional[Dict]:
+    def get_entry(self, entry_id: str) -> Optional[Dict]:
+        if not ObjectId.is_valid(entry_id):
+         return None
         if settings.USE_MONGODB:
-            entry = entry_collection.find_one({"_id": entry_id})
+            entry = entry_collection.find_one({"_id":ObjectId( entry_id)})
             if entry:
-                entry["id"] = entry.pop("_id")
+                entry = serialize_doc(entry)
+                return entry
+            else:
+                return None
         else:
             entry = json_storage.get_entry_by_id(entry_id)
         
-        #if entry:
-            #await history_service.create_history_entry(entry["user_id"], "viewed", entry_id)
-        #return entry
     
-    async def can_modify_entry(self, entry_id: str) -> tuple[bool, Optional[str]]:
+
+    def can_modify_entry(self, entry_id: str) -> Tuple[bool, Optional[str]]:
         if settings.USE_MONGODB:
-            entry = entry_collection.find_one({"_id": entry_id})
-            if entry:
-                entry["id"] = entry.pop("_id")
+            entry = entry_collection.find_one({"_id": ObjectId(entry_id)})
         else:
             entry = json_storage.get_entry_by_id(entry_id)
-        
+
+        if entry:
+            entry = serialize_doc(entry)
+
         if not entry:
             return False, "Entry not found"
-        
-        if not self._is_within_24_hours(entry.get("timestamp", "")):
-            entry_time = datetime.fromisoformat(entry.get("timestamp", "").replace("Z", "+00:00"))
-            return False, f"Entry can only be modified within 24 hours of creation. Entry was created on {entry_time.strftime('%Y-%m-%d %H:%M:%S')}"
-        
+
+        created_at = entry.get("created_at")
+
+        # Ensure created_at is aware datetime in UTC
+        if isinstance(created_at, str):
+            created_at = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+        elif created_at.tzinfo is None:
+            # if naive, assume UTC
+            created_at = created_at.replace(tzinfo=timezone.utc)
+
+        # Check 24-hour window
+        now = datetime.now(timezone.utc)
+        if now - created_at > timedelta(hours=24):
+            return False, (
+                "Entry can only be modified within 24 hours of creation. "
+                f"Entry was created on {created_at.strftime('%Y-%m-%d %H:%M:%S')}"
+            )
+
         return True, None
+
+
     
-    async def update_entry(self, entry_id: str, entry_data: Dict) -> Optional[Dict]:
+    def update_entry(self, entry_id: str, entry_data: Dict) -> Optional[Dict]:
         if settings.USE_MONGODB:
-            existing = entry_collection.find_one({"_id": entry_id})
+            existing = entry_collection.find_one({"_id": ObjectId(entry_id)})
+            print("existing")
             if existing:
-                existing["id"] = existing.pop("_id")
+                existing = serialize_doc(existing)
+         
         else:
             existing = json_storage.get_entry_by_id(entry_id)
         
@@ -121,21 +161,17 @@ class DiaryService:
             return None
         
         # Check if within 24 hours
-        can_modify, error_message = await self.can_modify_entry(entry_id)
+        can_modify, error_message = self.can_modify_entry(entry_id)
         if not can_modify:
             raise ValueError(error_message)
         
-        # Update fields
-        for key, value in entry_data.items():
-            if value is not None:
-                existing[key] = value
         
+        print(entry_collection)
         if settings.USE_MONGODB:
-            entry_collection.update_one(
-                {"_id": entry_id},
-                {"$set": existing}
-            )
-            updated = existing
+            updated_entry = entry_collection.find_one_and_update({"_id": ObjectId(entry_id)},{"$set": entry_data})
+            updated_entry = serialize_doc(updated_entry)
+            
+            return updated_entry
         else:
             updated = json_storage.update_entry(entry_id, existing)
         
@@ -146,53 +182,60 @@ class DiaryService:
             except:
                 pass'''
         
-        #if updated:
-            #await history_service.create_history_entry(existing["user_id"], "updated", entry_id)
-        #return updated
     
-    async def delete_entry(self, entry_id: str) -> bool:
+    
+    def delete_entry(self, entry_id: str, user_id:str) -> bool:
         if settings.USE_MONGODB:
-            existing = entry_collection.find_one({"_id": entry_id})
+            existing = entry_collection.find_one({"_id": ObjectId(entry_id),"user_id": user_id})
             if existing:
-                existing["id"] = existing.pop("_id")
+                existing = serialize_doc(existing)
         else:
             existing = json_storage.get_entry_by_id(entry_id)
         
         if not existing:
-            return False
+                #return False
+            raise HTTPException(status_code=404, detail="Entry not found")
         
-        # Check if within 24 hours
-        can_modify, error_message = await self.can_modify_entry(entry_id)
-        if not can_modify:
-            raise ValueError(error_message)
-        
-        user_id = existing["user_id"]
+         # Check ownership
+        if existing["user_id"] != user_id:
+            raise HTTPException(status_code=403, detail="You cannot delete this entry")
+        #24 hour rule check, if we can delete entry within 24 hours
+        can_modify_entry , error_message = self.can_modify_entry(entry_id)
+        if not can_modify_entry:
+            raise HTTPException(
+            status_code=403,
+            detail=error_message
+            )
         
         if settings.USE_MONGODB:
-            result = entry_collection.delete_one({"_id": entry_id})
+            result = entry_collection.delete_one({"_id": ObjectId(entry_id),"user_id": user_id})
             deleted = result.deleted_count > 0
         else:
             deleted = json_storage.delete_entry(entry_id)
+        if not deleted:
+            raise HTTPException(status_code=400, detail="Failed to delete entry")
+
+        return True
+
         
-        try:
+    '''try:
             from app.AI.embeddings import embeddings_service
-            await embeddings_service.delete_embedding(entry_id)
+            embeddings_service.delete_embedding(entry_id)
         except:
-            pass
+            pass'''
         
-        #if deleted:
-           # await history_service.create_history_entry(user_id, "deleted", entry_id)
-        #return deleted
-    
-    async def get_entry_by_date(self, user_id: str, date: str) -> Optional[Dict]:
+        
+
+    '''async def get_entry_by_date(self, user_id: str, date: str) -> Optional[Dict]:
         if settings.USE_MONGODB:
             entry = entry_collection.find_one({"user_id": user_id, "date": date})
             if entry:
-                entry["id"] = entry.pop("_id")
+                existing = serialize_doc(existing)
         else:
             entries = json_storage.get_entries_by_user(user_id)
             entry = next((e for e in entries if e.get("date") == date), None)
         return entry
+    
     
     async def get_entry_count(self, user_id: str) -> int:
         if settings.USE_MONGODB:
@@ -200,28 +243,9 @@ class DiaryService:
         else:
             entries = json_storage.get_entries_by_user(user_id)
             count = len(entries)
-        return count
+        return count'''
     
-    async def get_entry_modifiable_status(self, entry_id: str) -> Dict:
-        if settings.USE_MONGODB:
-            entry = entry_collection.find_one({"_id": entry_id})
-            if entry:
-                entry["id"] = entry.pop("_id")
-        else:
-            entry = json_storage.get_entry_by_id(entry_id)
-        
-        if not entry:
-            return {"can_modify": False, "message": "Entry not found"}
-        
-        can_modify = self._is_within_24_hours(entry.get("timestamp", ""))
-        entry_time = datetime.fromisoformat(entry.get("timestamp", "").replace("Z", "+00:00"))
-        hours_since_creation = (datetime.utcnow().replace(tzinfo=entry_time.tzinfo) - entry_time).total_seconds() / 3600
-        
-        return {
-            "can_modify": can_modify,
-            "created_at": entry.get("timestamp"),
-            "hours_since_creation": round(hours_since_creation, 2),
-            "message": "Entry can be modified" if can_modify else f"Entry can only be modified within 24 hours of creation. {round(24 - hours_since_creation, 2)} hours have passed."
-        }
+    
+    
 
 diary_service = DiaryService()

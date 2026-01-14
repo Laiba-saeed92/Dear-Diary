@@ -1,111 +1,136 @@
-"""User router... User profile and settings management All endpoints require authentication
+"""
+User router: User profile and settings management.
+All endpoints require authentication.
 """
 from fastapi import APIRouter, Depends, HTTPException, status
 from app.models.user import User, UserUpdate, PasswordChange
 from app.api.deps import get_current_active_user
-from app.services.user_service import user_service
 from app.services.email_service import email_service
+from typing import List
+from app.api.deps import get_user_service
+from app.services.user_service import UserService  # for typing only
+#from app.core.security import verify_token
+from app.api.deps import get_current_user, get_current_active_user
 
-router = APIRouter(prefix="/users", tags=["Users"])
+
+router = APIRouter()
+
+# Get current user ("me")
 
 @router.get("/me", response_model=User)
-async def get_current_user_by_id(
+async def get_current_user_route(
     current_user: User = Depends(get_current_active_user)
 ):
-    """Get current user information, Requires authentication
-    """
+    print("dd")
     return current_user
 
-@router.put("/profile", response_model=User) #we will do  updation of profile here
-async def update_profile(
-    user_update: UserUpdate,
-    current_user: User = Depends(get_current_active_user)
+
+
+# Get all users (admin or general)
+
+@router.get("/", response_model=List[User])
+async def get_all_users(
+    service: UserService = Depends(get_user_service),
+    current_user: User = Depends(get_current_user)
 ):
     """
-    Update user profile (username, email, full_name)
-    Note: Changing email requires re-verification
-    Requires authentication
+    Get all users; requires active logged-in user
     """
+    return await service.get_all_users()
+
+
+# Delete current user (soft delete)
+
+@router.delete("/me")
+async def delete_current_user(
+    current_user: dict = Depends(get_current_active_user),  # safer as dict
+    service: UserService = Depends(get_user_service)
+):
     try:
-        updated_user = await user_service.update_user(
-            current_user.id,
-            user_update.dict(exclude_unset=True)
-        )
-        
-        if not updated_user:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found"
-            )
-        
-        # If email was changed, send verification code
-        if "email" in user_update.dict(exclude_unset=True):
-            code = await user_service.generate_verification_code(updated_user["email"])
-            await email_service.send_verification_code(updated_user["email"], code)
-            return {
-                **updated_user,
-                "message": "Profile updated. Please verify your new email address.",
-                "email_verified": False
-            }
-        
-        return updated_user
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+        print("Current user:", current_user)
+        deleted = service.soft_delete_user(current_user.get("id"))  # safe get
+        print("Deleted result:", deleted)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="User not found")
+        return {"message": "User deleted successfully"}
+    except Exception as e:
+        print("DELETE /me error:", repr(e))
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+
+
+# Update profile
+
+@router.put("/profile", response_model=User)
+async def update_profile(
+    user_update: UserUpdate,
+    current_user: User = Depends(get_current_active_user),
+    service: UserService = Depends(get_user_service)
+):
+    update_data = user_update.dict(exclude_unset=True)
+    if not update_data:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No fields provided to update")
+
+    updated_user = service.update_user(current_user, update_data)
+    if not updated_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    # If email is updated, send verification code
+    if "email" in update_data:
+        code = service.generate_verification_code(updated_user.email)
+        await email_service.send_verification_code(updated_user.email, code)
+        return {
+            **updated_user.dict(),
+            "message": "Profile updated. Please verify your new email address.",
+            "email_verified": False
+        }
+
+    return updated_user
+
+
+# Change password
 
 @router.put("/change-password")
 async def change_password(
     password_change: PasswordChange,
-    current_user: User = Depends(get_current_active_user)
+    current_user: User = Depends(get_current_active_user),
+    service: UserService = Depends(get_user_service)
 ):
-    """
-    Change password (requires current password)
-    User must be logged in
-    Requires authentication
-    """
-    # Validate password match
+    print("Current user ID from token:", current_user["id"])
+
     if password_change.new_password != password_change.confirm_new_password:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="New passwords do not match"
-        )
-    
-    try:
-        success = await user_service.change_password(
-            current_user.id,
-            password_change.current_password,
-            password_change.new_password
-        )
-        
-        if not success:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Failed to change password"
-            )
-        
-        return {
-            "message": "Password changed successfully"
-        }
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="New passwords do not match")
 
-@router.get("/settings")
-async def get_settings(
-    current_user: User = Depends(get_current_active_user)
+    success = service.change_password(
+        current_user["id"],
+        password_change.current_password,
+        password_change.new_password
+    )
+    if not success:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Failed to change password")
+
+    return {"message": "Password changed successfully"}
+
+
+
+# Update notifications
+
+@router.put("/notifications")
+async def update_notifications(
+    enabled: bool,
+    current_user: User = Depends(get_current_active_user),
+    service: UserService = Depends(get_user_service)
 ):
-    """
-    Get user settings
-    Requires authentication
-    """
-    return {
-        "user": current_user,
-        "email_verified": current_user.email_verified,
-        "notifications": True,
-        "privacy": "public"
-    }
+    updated_user = service.update_notification(current_user["id"], enabled)
+    if not updated_user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    
+    return {"message": f"Notifications {'enabled' if enabled else 'disabled'} successfully"}
 
+
+# Sign out (placeholder)
+
+@router.post("/sign-out")
+async def sign_out():
+    return {"message": "Signed out successfully"}

@@ -2,12 +2,15 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
 from typing import List, Optional
 from app.services.entry_service import diary_service
 from app.models.entry import DiaryEntryCreate, DiaryEntryUpdate, DiaryEntryResponse
-from app.api.deps import get_current_active_user
+from app.api.deps import get_current_active_user, get_current_user
 from app.models.user import User
+from fastapi import HTTPException
+import traceback
+
 
 router = APIRouter()
 
-@router.post("/entries", response_model=DiaryEntryResponse, status_code=201)
+@router.post("/entries", status_code=201)
 async def create_entry(
     entry_data: DiaryEntryCreate,
     current_user: User = Depends(get_current_active_user)
@@ -15,8 +18,16 @@ async def create_entry(
     """
     Create a new diary entry (text-based)
     """
-    entry = await diary_service.create_entry(current_user.id, entry_data.dict())
-    return entry
+    try:
+        print("Creating entry for user:", current_user["id"])
+        entry = diary_service.create_entry(current_user["id"], entry_data.dict())
+        return entry
+    except HTTPException:
+        raise
+    except Exception as e:
+        print("Traceback")
+        print(traceback.format_exc())  # prints full error to console
+        raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/entries/voice", response_model=DiaryEntryResponse, status_code=201)
 async def create_entry_with_voice(
@@ -34,7 +45,7 @@ async def create_entry_with_voice(
     
     try:
         # Process voice file
-        voice_result = await voice_service.process_voice_entry(file, current_user.id)
+        voice_result = voice_service.process_voice_entry(file, current_user.id)
         
         # Prepare entry data
         entry_dict = {
@@ -46,7 +57,7 @@ async def create_entry_with_voice(
             "has_voice": True
         }
         
-        entry = await diary_service.create_entry(current_user.id, entry_dict)
+        entry = diary_service.create_entry(current_user.id, entry_dict)
         return entry
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -65,9 +76,9 @@ async def get_entries(
     Get all diary entries for current user
     Supports filtering by date range, mood, and tags
     """
-    
-    entries = await diary_service.get_user_entries(
-        current_user.id,
+    print("my current user",current_user)
+    entries = diary_service.get_user_entries(
+        current_user["id"],
         skip=skip,
         limit=limit,
         date_from=date_from,
@@ -84,12 +95,12 @@ async def get_entry(
     """
     Get a specific diary entry by ID
     """
-    entry = await diary_service.get_entry(entry_id)
-    if not entry or entry.get("user_id") != current_user.id:
+    entry =diary_service.get_entry(entry_id)
+    if not entry or entry.get("user_id") != current_user["id"]:
         raise HTTPException(status_code=404, detail="Entry not found")
     return entry
 
-@router.get("/entries/{entry_id}/modifiable")
+'''@router.get("/entries/{entry_id}/modifiable")
 async def check_entry_modifiable(
     entry_id: str,
     current_user: User = Depends(get_current_active_user)
@@ -98,14 +109,14 @@ async def check_entry_modifiable(
     Check if an entry can be modified (within 24 hours)
     Returns information about modification status
     """
-    entry = await diary_service.get_entry(entry_id)
+    entry = diary_service.get_entry(entry_id)
     if not entry or entry.get("user_id") != current_user.id:
         raise HTTPException(status_code=404, detail="Entry not found")
     
-    status_info = await diary_service.get_entry_modifiable_status(entry_id)
-    return status_info
+    status_info = diary_service.get_entry_modifiable_status(entry_id)
+    return status_info'''
 
-@router.get("/entries/date/{date}", response_model=DiaryEntryResponse)
+'''@router.get("/entries/date/{date}", response_model=DiaryEntryResponse)
 async def get_entry_by_date(
     date: str,
     current_user: User = Depends(get_current_active_user)
@@ -113,10 +124,10 @@ async def get_entry_by_date(
     """
     Get diary entry for a specific date (YYYY-MM-DD format)
     """
-    entry = await diary_service.get_entry_by_date(current_user.id, date)
+    entry = diary_service.get_entry_by_date(current_user.id, date)
     if not entry:
         raise HTTPException(status_code=404, detail="No entry found for this date")
-    return entry
+    return entry'''
 
 @router.put("/entries/{entry_id}", response_model=DiaryEntryResponse)
 async def update_entry(
@@ -129,12 +140,17 @@ async def update_entry(
     Only entries created within the last 24 hours can be updated
     Only provided fields will be updated
     """
-    entry = await diary_service.get_entry(entry_id)
-    if not entry or entry.get("user_id") != current_user.id:
+    
+    
+    entry = diary_service.get_entry(entry_id)
+    print(entry)
+    
+    if not entry or entry.get("user_id") != current_user["id"]:
         raise HTTPException(status_code=404, detail="Entry not found")
     
     try:
-        updated = await diary_service.update_entry(entry_id, entry_data.dict(exclude_unset=True))
+        updated = diary_service.update_entry(entry_id, entry_data.dict(exclude_unset=True))
+        print("c", update_entry)
         if not updated:
             raise HTTPException(status_code=400, detail="Failed to update entry")
         return updated
@@ -150,24 +166,26 @@ async def delete_entry(
     Delete a diary entry
     Only entries created within the last 24 hours can be deleted
     """
-    entry = await diary_service.get_entry(entry_id)
-    if not entry or entry.get("user_id") != current_user.id:
+    entry = diary_service.get_entry(entry_id)
+    print("hehehehheh:", entry)
+    if not entry or entry.get("user_id") != current_user["id"]:
         raise HTTPException(status_code=404, detail="Entry not found")
     
     try:
-        success = await diary_service.delete_entry(entry_id)
+        success = diary_service.delete_entry(entry_id, current_user["id"])
         if not success:
             raise HTTPException(status_code=400, detail="Failed to delete entry")
-        return None
+        print("ENTRY NOT FOUND, RETURNING FALSE")
+        return 
     except ValueError as e:
-        raise HTTPException(status_code=403, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e))
 
-@router.get("/entries/stats/count")
+'''@router.get("/entries/stats/count")
 async def get_entry_count(
     current_user: User = Depends(get_current_active_user)
 ):
     """
     Get total count of diary entries for current user
     """
-    count = await diary_service.get_entry_count(current_user.id)
-    return {"total_entries": count}
+    count = diary_service.get_entry_count(current_user.id)
+    return {"total_entries": count}'''

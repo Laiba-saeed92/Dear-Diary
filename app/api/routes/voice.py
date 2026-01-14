@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
+from typing import List
 from app.api.deps import get_current_active_user
 from app.services.voice_service import voice_service
 from app.models.user import User
 from app.models.voice import VoiceEntry
-router= APIRouter(prefix="/voice", tags=["voice"])
+router= APIRouter()
 @router.post("/upload-audio",  response_model=VoiceEntry, status_code=status.HTTP_201_CREATED)
 async def upload_audio_file(
     audio_file:UploadFile=File(...),
@@ -23,8 +24,8 @@ async def upload_audio_file(
         "text": text,
         "entry": entry
     }
-    @router.get("/get_voice_entries", response_model=List[VoiceEntry])
-    async def get_voice_entries(
+@router.get("/get_voice_entries", response_model=List[VoiceEntry])
+async def get_voice_entries(
         current_user: User = Depends(get_current_active_user)
     ):
         # Get all voice entries of logged-in user
