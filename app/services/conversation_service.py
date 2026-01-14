@@ -5,12 +5,16 @@ from bson import ObjectId
 from fastapi import HTTPException
 from app.db import conversation_collection, chat_collection
 from app.utils.serialize import serialize_doc, deserialize_doc 
-
+MAX_TITLE_LENGTH = 50
 class ConversationService:
 
     @staticmethod
     def create(user_id: str) -> str: #will return a string  conversation_id=string
         """it will create a new conversation"""
+        if initial_title:
+            title = initial_title.strip()[:MAX_TITLE_LENGTH]
+        else:
+            title = "New Chat"
         try:
             doc = {
                 "user_id": user_id,

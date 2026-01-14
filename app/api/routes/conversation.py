@@ -1,7 +1,7 @@
 # app/routers/conversation.py
 from fastapi import APIRouter, Depends
 from app.services.conversation_service import ConversationService
-from app.api.models.conversation import (
+from app.models.conversation import (
     ConversationResponse,
     CreateConversationResponse,
     RenameConversationRequest

@@ -34,8 +34,8 @@ class DiaryEntryResponse(BaseModel):
     user_id: str
     title: str
     content: str
-    date: str
-    timestamp: str
+    created_at: str
+    updated_at: str
     mood: Optional[str] = None
     voice_file_path: Optional[str] = None
     transcription: Optional[str] = None
