@@ -1,0 +1,36 @@
+name: FastAPI CI/CD on Amazon Linux
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    # Copy project files (EXCLUDING venv and .env)
+    - name: Deploy to AWS EC2
+      uses: appleboy/scp-action@master
+      with:
+        host: ${{ secrets.REMOTE_HOST }}
+        username: ec2-user
+        key: ${{ secrets.SSH_PRIVATE_KEY }}
+        source: "./"
+        target: "/home/ec2-user/dear-diary-backend"
+        strip_components: 0
+
+    # SSH into EC2 and update environment
+    - name: Install deps & restart service
+      uses: appleboy/ssh-action@master
+      with:
+        host: ${{ secrets.REMOTE_HOST }}
+        username: ec2-user
+        key: ${{ secrets.SSH_PRIVATE_KEY }}
+        script: |
+          cd /home/ec2-user/dear-diary-backend
+          source venv/bin/activate
+          pip install -r requirements.txt
+          sudo systemctl restart dear-diary
