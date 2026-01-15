@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.routes import auth, entry, user, conversation, chat #insights, #assistant_ai, history #,voice
+from app.api.routes import auth, entry, user, conversation, chat , voice#insights, #assistant_ai, history 
 
 api_router = APIRouter() #object of apirouter class
 # User profile routes so no prefix needed already in router
@@ -10,4 +10,4 @@ api_router.include_router(conversation.router, prefix="/conversation", tags=["co
 api_router.include_router(chat.router, prefix="/chat", tags=["chat"])
 #api_router.include_router(insights.router, prefix="/insights", tags=["insights"])
 #api_router.include_router(assistant_ai.router, prefix="/assistant", tags=["assistant"])
-#api_router.include_router(voice.router, prefix="/voice", tags=["voice"])
+api_router.include_router(voice.router, prefix="/voice", tags=["voice"])
