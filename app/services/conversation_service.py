@@ -3,56 +3,119 @@ from datetime import datetime, timedelta #timedelta → calculate yesterday ,dat
 from typing import List, Optional, Dict
 from bson import ObjectId
 from fastapi import HTTPException
-from app.db import conversation_collection, chat_collection
+from app.db.database import conversation_collection, chat_collection
 from app.utils.serialize import serialize_doc, deserialize_doc 
 MAX_TITLE_LENGTH = 50
+
 class ConversationService:
+    @staticmethod
+    def _generate_title_from_message(message: str) -> str:
+        """
+        Generate conversation title from first user message.
+        """
+        if not message:
+            return "New Chat"
+
+        # Option 1: limit by words
+        words = message.strip().split()
+        title = " ".join(words[:5])
+
+        # Option 2: limit by characters (extra safety)
+        return title[:20]
 
     @staticmethod
-    def create(user_id: str) -> str: #will return a string  conversation_id=string
+    def create(user_id: str, first_message: str) -> str: #will return a string  conversation_id=string
         """it will create a new conversation"""
-        if initial_title:
-            title = initial_title.strip()[:MAX_TITLE_LENGTH]
-        else:
-            title = "New Chat"
-        try:
-            doc = {
-                "user_id": user_id,
-                "title": "New Chat",
-                "created_at": datetime.utcnow()
-            }
-            result = conversation_collection.insert_one(doc)
-            return str(result.inserted_id)
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to create conversation: {str(e)}")
+        title = ConversationService._generate_title_from_message(first_message)
+        
+        result = conversation_collection.insert_one({
+            "user_id": user_id,
+            "title": title,
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow()
+        })
 
+        return str(result.inserted_id)
+       
 
     
     @staticmethod
     def get_all(user_id: str):
         """Get all conversations for a user"""
         try:
-            convos = conversation_collection.find({"user_id": user_id}).sort("created_at", -1)
+            convos = conversation_collection.find({"user_id": user_id}).sort("created_at", -1) #This filters conversations for a specific user
             conversations = []
             for c in convos:
-                conversations.append(serialize_doc(c))  # serialize_doc() will convert ObjectId -> str 
+                doc = serialize_doc(c) #the probelm serialize_doc(c) converts Mongo _id → id, Your Pydantic response model expects conversation_id, not id
+                doc["conversation_id"] = doc.pop("id")  # rename 'id' -> 'conversation_id'
+                conversations.append(doc)  
             return conversations
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to fetch conversations: {str(e)}")
         
+    
+
+
+
+
+    @staticmethod
+    def get_one(conversation_id: str, user_id: str):
+        """Fetch a single conversation with all its chats"""
+        try:
+            conversation = conversation_collection.find_one({
+                "_id": ObjectId(conversation_id),
+                "user_id": user_id
+            })
+            if not conversation:
+                raise HTTPException(status_code=404, detail="Conversation not found")
+
+            chats_cursor = chat_collection.find({
+                "conversation_id": str(conversation_id)
+            }).sort("created_at", 1)  # chronological order
+
+            chats = [serialize_doc(c) for c in chats_cursor]
+
+            # Rename outer 'id' -> 'conversation_id'
+            conversation_data = serialize_doc(conversation)
+            conversation_data["conversation_id"] = conversation_data.pop("id")
+
+            # Combine conversation + chats
+            conversation_data["chats"] = chats
+
+            return conversation_data
+
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Failed to fetch conversation: {str(e)}")
+        
+
+    
+    
+    
     
     @staticmethod
     def rename(conversation_id: str, user_id: str, title: str):
         """Rename a conversation"""
         try:
             result = conversation_collection.update_one(
-                {"_id": ObjectId(conversation_id), "user_id": user_id},
-                {"$set": {"title": title}}
-            )
+            {"_id": ObjectId(conversation_id), "user_id": user_id},
+            {"$set": {
+                "title": title,
+                "updated_at": datetime.utcnow()
+            }}
+        )
+
             if result.matched_count == 0:
-                raise HTTPException(status_code=404, detail="Conversation not found")
+             raise HTTPException(status_code=404, detail="Conversation not found")
+
+        except HTTPException:
+      
+            raise
+
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Sorry failed to rename conversation: {str(e)}")
+            raise HTTPException(
+            status_code=500,
+            detail=f"Failed to rename conversation: {str(e)}"
+        )
         
         
     @staticmethod
