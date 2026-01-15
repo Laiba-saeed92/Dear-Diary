@@ -2,7 +2,7 @@ import uuid
 import tempfile
 from datetime import datetime
 from typing import Dict , Optional, List
-import  whisper 
+# import  whisper 
 from app.utils.serialize import serialize_doc , deserialize_doc
 from app.core.config import settings
 from app.models.voice import VoiceEntry
