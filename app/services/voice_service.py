@@ -21,7 +21,7 @@ class VoiceService:
         # No local Whisper model needed
         # All transcription happens on Gemini servers
 
-    async def transcribe_voice(self, audio_bytes: bytes) -> str:
+    def transcribe_voice(self, audio_bytes: bytes) -> str:
         """
         Transcribe audio bytes to text using Gemini API.
         Supports mp3, wav, and other standard audio files. here we have audio files in mp3 format
@@ -60,7 +60,7 @@ class VoiceService:
 
         return VoiceEntry(**entry)
     
-    async def get_user_voice_entries(self, user_id: str) -> List[VoiceEntry]:
+    def get_user_voice_entries(self, user_id: str) -> List[VoiceEntry]:
         
         '''Get all voice entries for a user
         '''
