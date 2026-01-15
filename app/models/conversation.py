@@ -4,6 +4,12 @@ from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional, List ,Dict
 
+class ChatResponse(BaseModel):
+    id: str
+    content: str
+    chat_by: bool
+    created_at: datetime
+    
 class ConversationResponse(BaseModel):
     conversation_id: str
     title: str
@@ -25,9 +31,5 @@ class ChatCreateRequest(BaseModel):
     conversation_id: str
     content: str
 
-class ChatResponse(BaseModel):
-    id: str
-    content: str
-    chat_by: bool
-    created_at: datetime
+
     
