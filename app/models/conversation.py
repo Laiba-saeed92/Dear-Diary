@@ -5,9 +5,10 @@ from datetime import datetime
 from typing import Optional, List ,Dict
 
 class ConversationResponse(BaseModel):
-    id: str
+    conversation_id: str
     title: str
     created_at: datetime
+    chats: list["ChatResponse"]
 
 class CreateConversationResponse(BaseModel):
     conversation_id: str
@@ -15,6 +16,9 @@ class CreateConversationResponse(BaseModel):
 class RenameConversationRequest(BaseModel): #To rename the title if we want
     title: str
 
+class NewChatRequest(BaseModel):
+    content: str
+    
 #Chat models
 
 class ChatCreateRequest(BaseModel):
