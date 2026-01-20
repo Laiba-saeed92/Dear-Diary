@@ -199,6 +199,7 @@ class UserService:
             "last_name": user_data["last_name"],
             "email_verified": False,
             "signup_code": code,
+            "otp_last_sent_at": datetime.utcnow(), 
             "is_deleted": False,
             "created_at": datetime.utcnow(),
             "updated_at": datetime.utcnow()
@@ -231,6 +232,13 @@ class UserService:
         user = self.user_collection.find_one({"email": email})
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
+        
+        OTP_VALIDITY_SECONDS = 30  # 30-second OTP validity
+
+    # Check if OTP expired
+        otp_sent_at = user.get("otp_last_sent_at")
+        if not otp_sent_at or (datetime.utcnow() - otp_sent_at).total_seconds() > OTP_VALIDITY_SECONDS:
+            raise HTTPException(status_code=400, detail="OTP expired. Please request a new one.")
 
         # Check OTP code
         if user.get("signup_code") != code:
@@ -292,20 +300,34 @@ class UserService:
 
 
 
-    #Verify reset code
     def verify_reset_code(self, email: str, code: str):
-        """Verify reset code endpoint"""
-        user = self.user_collection.find_one({
-            "email": email,
-            "reset_code": code,
-            "reset_code_used": False
-        })
+        user = self.user_collection.find_one({"email": email})
         if not user:
-            raise HTTPException(status_code=400, detail="Invalid verification code")
+            raise HTTPException(404, "User not found")
+
+        OTP_VALIDITY_SECONDS = 30
+
+        otp_sent_at = user.get("otp_last_sent_at")
+        if not otp_sent_at or (datetime.utcnow() - otp_sent_at).total_seconds() > OTP_VALIDITY_SECONDS:
+            raise HTTPException(400, "OTP expired. Please request a new one.")
+
+        if user.get("reset_code") != code:
+            raise HTTPException(400, "Invalid OTP")
+
+        if user.get("reset_code_used"):
+            raise HTTPException(400, "OTP already used")
+
+    # Mark OTP as used
         self.user_collection.update_one(
-            {"_id": user["_id"]},
-            {"$set": {"reset_code_used": True}}
-        )
+         {"_id": user["_id"]},
+         {"$set": {"reset_code_used": True}}
+    )
+
+        return {"message": "OTP verified successfully"}
+
+        
+
+
 
     #Reset password
     def reset_password(self, email: str,reset_code: str, new_password: str):
@@ -326,11 +348,73 @@ class UserService:
             {"$set": {"password": hashed_password}, "$unset": {"reset_code": ""}}
         )
 
- 
-            
-                                                    
-                                        
 
-                                        
-                                        
-                                        
+
+
+
+#verify otp
+    async def resend_otp(self, email: str, otp_type: str):
+    
+        OTP_VALIDITY_SECONDS = 30    # OTP expires after 30 seconds
+        RESEND_COOLDOWN_SECONDS = 30  # Minimum time before resending OTP
+
+        # 1️⃣ Find user
+        user = self.user_collection.find_one({"email": email})
+        if not user:
+            raise HTTPException(404, "User not found")
+
+        now = datetime.utcnow()
+        last_sent = user.get("otp_last_sent_at")
+
+        # 2️⃣ Check resend cooldown
+        if last_sent:
+            elapsed = (now - last_sent).total_seconds()
+            if elapsed < RESEND_COOLDOWN_SECONDS:
+                raise HTTPException(
+                    status_code=429,
+                    detail={
+                        "message": "Please wait before resending",
+                        "remaining_seconds": int(RESEND_COOLDOWN_SECONDS - elapsed)
+                    }
+                )
+
+        # 3️⃣ Generate new 4-digit OTP
+        code = str(secrets.randbelow(9000) + 1000)
+
+        # 4️⃣ Prepare update data
+        update_data = {
+            "otp_last_sent_at": now,
+            "updated_at": now
+        }
+
+        # 5️⃣ Update user document and send OTP email
+        if otp_type == "verify_email":
+            update_data["signup_code"] = code
+            await self.email_service.send_verification_code(
+                email,
+                code,
+                
+            )
+        elif otp_type == "forgot_password":
+            update_data["reset_code"] = code
+            update_data["reset_code_used"] = False
+            await self.email_service.send_password_reset_code(
+                email,
+                code,
+               
+            )
+        else:
+            raise HTTPException(400, "Invalid OTP type")
+
+        # Save new OTP and timestamp in DB
+        self.user_collection.update_one(
+            {"email": email},
+            {"$set": update_data}
+        )
+
+        # Return cooldown info for frontend
+        return {
+            "message": "OTP resent successfully",
+            "cooldown_seconds": RESEND_COOLDOWN_SECONDS,
+            "otp_valid_seconds": OTP_VALIDITY_SECONDS
+        }

@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from app.models.user import (
     UserSignup, UserLogin, VerifyEmailRequest, ForgotPasswordRequest,
-    VerifyResetCodeRequest, ResetPasswordRequest
+    VerifyResetCodeRequest, ResetPasswordRequest ,ResendOTPRequest
 )
 from app.api.deps import get_user_service
 from app.services.user_service import UserService #,send_account_email
@@ -61,6 +61,16 @@ async def reset_password(reset_password: ResetPasswordRequest, service: UserServ
         new_password=reset_password.new_password,
     )
     return {"message": "Password reset successfully"}
+
+# app/api/routes/auth.py
+
+@router.post("/resend-otp")
+async def resend_otp(
+    data: ResendOTPRequest,
+    service: UserService = Depends(get_user_service)
+):
+    await service.resend_otp(data.email, data.type)
+    return {"message": "Verification code resent"}
 
 
 

@@ -1,49 +1,44 @@
-# app/routers/chat.py
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from typing import Optional, List
+from datetime import datetime
+#import uuid
 from app.models.conversation import ChatCreateRequest, ChatResponse
 from app.services.chat_service import ChatService
-from app.services.conversation_service import ConversationService
-
+from app.api.deps import get_current_user
 
 router = APIRouter()
-@router.post("/user")
 
-async def user_message(data: ChatCreateRequest):
+@router.post("/new", response_model=List[ChatResponse])
+async def new_chat(data: ChatCreateRequest, user=Depends(get_current_user)):
     """
-    1. Check if this is the FIRST message
-    2. If yes → update conversation title (truncate query)
-    3. Save user message
+    Create a new conversation and save the first chat message.
     """
+    # If conversation_id is not provided so this is a new chat
+    
 
-    message_count = ChatService.count_messages(
-        data.conversation_id
+    # it will save message and create conversation if needed
+    chat_response = await ChatService.create_chat(
+        user_id=user["id"],
+        message=data.content,
+        conversation_id=data.conversation_id
     )
 
-    if message_count == 0:
-        ConversationService._generate_title_from_message(
-            #conversation_id=data.conversation_id,
-            data.content
-        )
+    # will return chat + conversation_id
+    return chat_response
 
-    ChatService.save_user_message(
-        conversation_id=data.conversation_id,
-        content=data.content
+
+@router.post("/existing", response_model=List[ChatResponse])
+async def existing_chat(data: ChatCreateRequest, user=Depends(get_current_user)):
+    """
+    Add a new message to an existing conversation.
+    """
+    if not data.conversation_id:
+        raise ValueError("conversation_id is required for existing chat")
+
+    chat_response = await ChatService.create_chat(
+        user_id=user["id"],
+        message=data.content,
+        conversation_id=data.conversation_id
     )
 
-    return {"message": "User message saved"}
-@router.post("/ai")
-async def ai_message(data: ChatCreateRequest):
-    """
-    AI response saving (to be wired later)
-    """
-    ChatService.save_ai_message(
-        conversation_id=data.conversation_id,
-        content=data.content
-    )
-    return {"message": "AI message saved"}
-
-
-'''@router.get("/{conversation_id}", response_model=list[ChatResponse])
-async def get_chat(conversation_id: str):
-    return  ChatService.get_messages(conversation_id)'''
-
+    return chat_response

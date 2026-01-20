@@ -1,198 +1,151 @@
-#This service reads from entry_collection in database.py wont duplicate db logic
-from datetime import datetime, timedelta #timedelta → calculate yesterday ,datetime → get current date/time
-from typing import List, Optional, Dict
-from bson import ObjectId
+from typing import List, Optional
 from fastapi import HTTPException
+import uuid, asyncio
+from app.core.config  import settings
 from app.db.database import conversation_collection, chat_collection
-from app.utils.serialize import serialize_doc, deserialize_doc 
-MAX_TITLE_LENGTH = 50
+from app.db.json_storage import json_storage
+from app.models.conversation import ChatResponse, ConversationResponse
+from datetime import datetime
+from app.utils.serialize import serialize_doc
+from bson import ObjectId
+
 
 class ConversationService:
-    @staticmethod
-    def _generate_title_from_message(message: str) -> str:
-        """
-        Generate conversation title from first user message.
-        """
-        if not message:
-            return "New Chat"
-
-        # Option 1: limit by words
-        words = message.strip().split()
-        title = " ".join(words[:5])
-
-        # Option 2: limit by characters (extra safety)
-        return title[:20]
 
     @staticmethod
-    def create(user_id: str, first_message: str) -> str: #will return a string  conversation_id=string
-        """it will create a new conversation"""
-        title = ConversationService._generate_title_from_message(first_message)
-        
-        result = conversation_collection.insert_one({
+    async def create(user_id: str, title: str) -> str:
+        title = title[:50]
+        conversation_id = f"conv_{uuid.uuid4().hex[:8]}"
+        convo_doc = {
+            
             "user_id": user_id,
+            "conversation_id": conversation_id,
             "title": title,
             "created_at": datetime.utcnow(),
-            "updated_at": datetime.utcnow()
-        })
-
-        return str(result.inserted_id)
-       
-
-    
-    @staticmethod
-    def get_all(user_id: str):
-        """Get all conversations for a user"""
-        try:
-            convos = conversation_collection.find({"user_id": user_id}).sort("created_at", -1) #This filters conversations for a specific user
-            conversations = []
-            for c in convos:
-                doc = serialize_doc(c) #the probelm serialize_doc(c) converts Mongo _id → id, Your Pydantic response model expects conversation_id, not id
-                doc["conversation_id"] = doc.pop("id")  # rename 'id' -> 'conversation_id'
-                conversations.append(doc)  
-            return conversations
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to fetch conversations: {str(e)}")
-        
-    
-
-
-
-
-    @staticmethod
-    def get_one(conversation_id: str, user_id: str):
-        """Fetch a single conversation with all its chats"""
-        try:
-            conversation = conversation_collection.find_one({
-                "_id": ObjectId(conversation_id),
-                "user_id": user_id
-            })
-            if not conversation:
-                raise HTTPException(status_code=404, detail="Conversation not found")
-
-            chats_cursor = chat_collection.find({
-                "conversation_id": str(conversation_id)
-            }).sort("created_at", 1)  # chronological order
-
-            chats = [serialize_doc(c) for c in chats_cursor]
-
-            # Rename outer 'id' -> 'conversation_id'
-            conversation_data = serialize_doc(conversation)
-            conversation_data["conversation_id"] = conversation_data.pop("id")
-
-            # Combine conversation + chats
-            conversation_data["chats"] = chats
-
-            return conversation_data
-
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to fetch conversation: {str(e)}")
-        
-
-    
-    
-    
-    
-    @staticmethod
-    def rename(conversation_id: str, user_id: str, title: str):
-        """Rename a conversation"""
-        try:
-            result = conversation_collection.update_one(
-            {"_id": ObjectId(conversation_id), "user_id": user_id},
-            {"$set": {
-                "title": title,
-                "updated_at": datetime.utcnow()
-            }}
-        )
-
-            if result.matched_count == 0:
-             raise HTTPException(status_code=404, detail="Conversation not found")
-
-        except HTTPException:
-      
-            raise
-
-        except Exception as e:
-            raise HTTPException(
-            status_code=500,
-            detail=f"Failed to rename conversation: {str(e)}"
-        )
-        
-        
-    @staticmethod
-    def delete(conversation_id: str, user_id: str):
-        """Delete a conversation and its chats
-        
-        """
-        try:
-            result = conversation_collection.delete_one({
-                "_id": ObjectId(conversation_id),
-                "user_id": user_id
-            })
-            if result.deleted_count == 0:
-                raise HTTPException(status_code=404, detail="Conversation not found")
-
-            # Delete all chats belonging to this conversation
-            chat_collection.delete_many({"conversation_id": conversation_id})
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to delete conversation: {str(e)}")
-
-    
-    
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-'''class HistoryService:
-    @staticmethod
-    async def get_my_memories( user_id: str) -> Dict[str, List[dict]]:
-        """Returns entries grouped by date (Today, Yesterday, Older)"""
-        #Find all entries belonging to this user and sort them by created_at so the latest entries come first
-        cursor= entry_collection.find({"user_id":user_id}).sort("created_at", -1) #This sorts the results before you read them "created_at" → field to sort by -1 → descending order (newest first)
-        entries= cursor.to_list(length=10)
-        
-        today= datetime.utcnow().date()
-        yesterday= today - timedelta(days=1)
-        memories={
-            "today":[],
-            "yesterday": [],
-            "older":[]
-             
+            "updated_at": datetime.utcnow(),
+            "is_deleted": False
         }
-        for entry in entries:
-            entry_date= entry["created_at"].date() #Extract date part from created_at datetime
-            serialized_entry= serialize_doc(entry)
-            if entry_date == today:
-                memories["today"].append(serialized_entry)
-            elif entry_date == yesterday:
-                memories["yesterday"].append(serialized_entry)
-            else:
-                memories["older"].append(serialized_entry)
-        return memories'''
-        
+
+        if settings.USE_MONGODB:
+            await asyncio.to_thread(conversation_collection.insert_one, convo_doc)
+        else:
+            data = json_storage._load_data()
+            conversations = data.get("conversations", [])
+            conversations.append(convo_doc)
+            data["conversations"] = conversations
+            json_storage._save_data(data)
+
+        #return convo_doc["conversation_id"]
+        print("Returning chat with conversation_id:", conversation_id)
+        return conversation_id 
+
+    @staticmethod
+    async def get_all(user_id: str) -> List[dict]:
+        if settings.USE_MONGODB:
+            docs = await asyncio.to_thread(lambda: list(conversation_collection.find({"user_id": user_id, "is_deleted": False})))
+            return [serialize_doc(d) for d in docs]
+        else:
+            data = json_storage._load_data()
+            return [c for c in data.get("conversations", []) if c["user_id"] == user_id and not c.get("is_deleted")]
+
+    @staticmethod
+    async def get_by_id(conversation_id: str, user_id: str) -> ConversationResponse:
+        if settings.USE_MONGODB:
+            conversation_doc = await asyncio.to_thread(
+            conversation_collection.find_one,
+            {"conversation_id": conversation_id, "user_id": user_id, "is_deleted": False}
+        )
+            if not conversation_doc:
+                raise HTTPException(status_code=404, detail="Conversation not found")
+
+        #  Fetch all chats for this conversation
+            chat_docs = (await asyncio.to_thread(
+                lambda: list(chat_collection.find({"conversation_id": conversation_id}).sort("created_at", 1))
+        ))
+        else:
+            data = json_storage._load_data() or {}
+            conversations = data.get("conversations", [])
+            conversation_doc = next((c for c in conversations if c["conversation_id"] == conversation_id), None)
+            if not conversation_doc:
+                raise HTTPException(status_code=404, detail="Conversation not found")
+            chat_docs = [c for c in data.get("chats", []) if c["conversation_id"] == conversation_id]
+        if "_id" in conversation_doc and "conversation_id" not in conversation_doc:
+            conversation_doc["conversation_id"] = str(conversation_doc["_id"])
+        return ConversationService.to_response(conversation_doc, chat_docs)
+
+            
+
+    #Serialize and return
+        return ConversationService.to_response(conversation_doc, chat_docs)
+
+    @staticmethod
+    async def update_title(conversation_id: str, title: str, user_id: str) -> Optional[dict]:
+        title = title[:50]
+        if settings.USE_MONGODB:
+            result = await asyncio.to_thread(lambda: conversation_collection.find_one_and_update(
+                {"conversation_id": conversation_id, "user_id": user_id, "is_deleted": False},
+                {"$set": {"title": title, "updated_at": datetime.utcnow()}},
+                return_document=True
+            ))
+            return serialize_doc(result) if result else None
+        else:
+            data = json_storage._load_data()
+            for c in data.get("conversations", []):
+                if c["conversation_id"] == conversation_id and c["user_id"] == user_id and not c.get("is_deleted"):
+                    c["title"] = title
+                    c["updated_at"] = datetime.utcnow()
+                    json_storage._save_data(data)
+                    return c
+            return None
+    
+    
+    @staticmethod
+    async def delete(conversation_id: str, user_id: str) -> bool:
+        if settings.USE_MONGODB:
+                try:
+                    result = await asyncio.to_thread(lambda: conversation_collection.update_one(
+                 {"conversation_id": conversation_id, "user_id": user_id},
+                    {"$set": {"is_deleted": True}}
+            ))
+                except Exception:
+            # This happens if conversation_id is not a valid ObjectId
+                    return False
+                return result.modified_count > 0
+        else:
+        # JSON storage branch
+            data = json_storage._load_data()
+            for c in data.get("conversations", []):
+                if c["conversation_id"] == conversation_id and c["user_id"] == user_id and not c.get("is_deleted"):
+                    c["is_deleted"] = True
+                    json_storage._save_data(data)
+                    return True
+            return False
+
    
-    
+    @staticmethod
+    def to_response(conversation_doc: dict, chat_docs: list[dict] = None) -> ConversationResponse:
+        """
+        Serialize a conversation along with its chats.
+        """
+        if "conversation_id" not in conversation_doc:
+            raise ValueError("Conversation missing conversation_id")
 
-        
-    
-    
-        
-    
+        chat_responses = []
+        if chat_docs:
+            for chat in chat_docs:
+                chat_responses.append(
+                    ChatResponse(
+                        id=str(chat["_id"]),
+                        conversation_id=chat["conversation_id"],
+                        content=chat["content"],
+                        chat_by_user=(chat.get("role") == "user"),
+                        created_at=chat["created_at"]
+                    )
+                )
 
+        return ConversationResponse(
+            conversation_id=conversation_doc["conversation_id"],
+            title=conversation_doc.get("title", "Untitled"),
+            created_at=conversation_doc["created_at"],
+            chats=chat_responses
+        )

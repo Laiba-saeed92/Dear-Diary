@@ -26,6 +26,7 @@ Hello,
 You requested to verify your email address.
 Your verification code is:
 {code}
+This code is valid for 30 seconds.
 If you did not request this, please ignore this email.
 Regards,
 Dear Diary Team
@@ -63,7 +64,7 @@ We received a request to reset your password.
 
 Your password reset code is:
 {code}
-
+This code is valid for 30 seconds.
 If you did not request this, please ignore this email.
 
 Regards,
