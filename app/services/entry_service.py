@@ -32,7 +32,7 @@ class DiaryService:
     
     def create_entry(self, user_id: str, entry_data: Dict) -> Dict:
         #entry_id = f"entry_{uuid.uuid4().hex[:8]}"   #takes the first 8 characters of that hex string
-        now = datetime.utcnow(timezone.utc).isoformat() + "Z"  #gets the current UTC date and time.
+        now = datetime.utcnow().isoformat() + "Z"                            #gets the current UTC date and time.
         
         entry = {
             

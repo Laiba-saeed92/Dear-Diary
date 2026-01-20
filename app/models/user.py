@@ -87,4 +87,9 @@ class Token(BaseModel):
     token_type: str = "bearer"
     user: Optional[User] = None
     message: Optional[str] = None
+
+
+class ResendOTPRequest(BaseModel):
+    email: EmailStr
+    type: str       # "verify_email" | "forgot_password"
     

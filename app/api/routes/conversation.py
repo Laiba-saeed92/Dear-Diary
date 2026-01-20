@@ -1,69 +1,43 @@
-# app/routers/conversation.py
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from typing import List
+import uuid
+from app.models.conversation import ConversationResponse
 from app.services.conversation_service import ConversationService
-from app.models.conversation import (
-    ConversationResponse,
-    CreateConversationResponse,
-    RenameConversationRequest, NewChatRequest
-)
-from app.api.deps import get_current_user, get_current_active_user
+from app.api.deps  import get_current_user
 
 router = APIRouter()
 
 
-@router.post("/new", response_model=CreateConversationResponse)
-async def new_chat(
-    payload: NewChatRequest,
-    current_user=Depends(get_current_active_user)
-):
-    """
-    this is alled when user clicks new chat
-    """
-    conversation_id = ConversationService.create(
-        user_id=current_user["id"], first_message=payload.content
-    )
-    return {"conversation_id": conversation_id}
+# GET all conversations for current user
+@router.get("/", response_model=List[ConversationResponse])
+async def get_conversations(user=Depends(get_current_user)):
+    user_id = user["id"]
+    db_conversations = await ConversationService.get_all(user_id)
+    return [ConversationService.to_response(c) for c in db_conversations]
 
 
-
-@router.get("/", response_model=list[ConversationResponse])
-async def get_conversations(
-    current_user=Depends(get_current_active_user)
-):
-    return ConversationService.get_all(current_user["id"])
-
-
-
+# GET single conversation by ID
 @router.get("/{conversation_id}", response_model=ConversationResponse)
-async def get_conversation(conversation_id: str, current_user=Depends(get_current_user)):
-    conversation_data = ConversationService.get_one(conversation_id, current_user["id"])
-    return conversation_data
+async def get_conversation(conversation_id: str, user=Depends(get_current_user)):
+    convo = await ConversationService.get_by_id(conversation_id, user["id"])
+    if not convo:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return convo
 
 
+# UPDATE conversation title
+@router.put("/{conversation_id}", response_model=ConversationResponse)
+async def update_conversation(conversation_id: str, title: str, user=Depends(get_current_user)):
+    updated = await ConversationService.update_title(conversation_id, title, user["id"])
+    if not updated:
+        raise HTTPException(status_code=404, detail="Conversation not found or not authorized")
+    return ConversationService.to_response(updated)
 
 
-@router.patch("/{conversation_id}") # conversation_id is a dynamic value coming from the URL, Used to identify which conversation to update
-def rename_conversation(
-    conversation_id: str,
-    data: RenameConversationRequest,
-    current_user=Depends(get_current_user)
-):
-    ConversationService.rename(
-        conversation_id,
-        current_user["id"],
-        data.title
-    )
-    return {"message": "Conversation renamed"}
-
-
-
-@router.delete("/{conversation_id}")
-async def delete_conversation(
-    conversation_id: str,
-    current_user=Depends(get_current_user)
-):
-    ConversationService.delete(
-        conversation_id,
-        current_user["id"]
-    )
-    return {"message": "Conversation deleted"}
+# DELETE conversation
+@router.delete("/{conversation_id}", status_code=200)
+async def delete_conversation(conversation_id: str, user=Depends(get_current_user)):
+    success = await ConversationService.delete(conversation_id, user["id"])
+    if not success:
+        raise HTTPException(status_code=404, detail="Conversation not found or not authorized")
+    return {"message": "Conversation deleted successfully"}
