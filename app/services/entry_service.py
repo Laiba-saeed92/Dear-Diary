@@ -10,6 +10,10 @@ from bson import ObjectId
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 from typing import Optional, Tuple
+from app.utils.embeddings import EmbeddingService
+from app.utils.text_chunker import chunk_text  
+from app.services.vector_service import VectorService
+
 
 class DiaryService:
  
@@ -30,7 +34,7 @@ class DiaryService:
             return False
 
     
-    def create_entry(self, user_id: str, entry_data: Dict) -> Dict:
+    async def create_entry(self, user_id: str, entry_data: Dict) -> Dict:
         #entry_id = f"entry_{uuid.uuid4().hex[:8]}"   #takes the first 8 characters of that hex string
         now = datetime.utcnow().isoformat() + "Z"                            #gets the current UTC date and time.
         
@@ -42,6 +46,7 @@ class DiaryService:
             "created_at": now,
             "updated_at":now,
             "mood": entry_data.get("mood"),
+            "emoji": entry_data.get("emoji"),
             "voice_file_path": entry_data.get("voice_file_path"),
             "transcription": entry_data.get("transcription"),
             "has_voice": entry_data.get("has_voice", False)
@@ -53,7 +58,7 @@ class DiaryService:
 
 #Insert into MongoDB
           result = entry_collection.insert_one(entry)
-          new_entry = entry_collection.find_one({"_id": result.inserted_id})
+          entry_id = entry_collection.find_one({"_id": result.inserted_id})
           
           print("anything",result.inserted_id)
 
@@ -61,23 +66,37 @@ class DiaryService:
         #   entry["_id"] = result.inserted_id
 
 #Serialize for returning (convert _id -> id)
-          created_entry = serialize_doc(new_entry)
+          created_entry = serialize_doc(entry_id)
         else:
           created_entry = json_storage.create_entry(entry)
+        print(" Entry content length:", len(entry["content"] or ""))
+          
+        # Chunk content and embed
+        chunks = chunk_text(entry["content"])
+        for i, chunk in enumerate(chunks):
+            print(f" Embedding chunk {i}, length={len(chunk)}")
+            embedding = await EmbeddingService.embed(chunk)
+            print(" Got embedding, size:", len(embedding))
+            await VectorService.add_embeddings(
+                embedding=embedding,
+                text=chunk,
+                metadata={"user_id":  str(user_id), "entry_id": str(entry_id), "chunk_index": i  }
+            )
+
+            
         return created_entry
         
-    '''try:
-            text_for_embedding = f"{entry.get('title', '')} {entry.get('content', '')}"
-            await assistant_service.create_entry_embedding(entry_id, text_for_embedding)
-        except:
-            pass'''
+        
+        
+  
         
         
     
     def get_user_entries(
         self, user_id: str, skip: int = 0, limit: int = 100,
         date_from: Optional[str] = None, date_to: Optional[str] = None,
-        mood: Optional[str] = None
+        mood: Optional[str] = None,
+        emoji: Optional[str] = None,
     ) -> List[Dict]:
         if settings.USE_MONGODB:
             entries = list(entry_collection.find({"user_id": user_id}).sort("timestamp", -1))
@@ -94,6 +113,8 @@ class DiaryService:
             filtered_entries = [e for e in filtered_entries if e.get("date") <= date_to]
         if mood:
             filtered_entries = [e for e in filtered_entries if e.get("mood") == mood]
+        if emoji:
+            filtered_entries = [e for e in filtered_entries if e.get("emoji") == emoji]
     
         
         filtered_entries.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
@@ -218,11 +239,7 @@ class DiaryService:
         return True
 
         
-    '''try:
-            from app.AI.embeddings import embeddings_service
-            embeddings_service.delete_embedding(entry_id)
-        except:
-            pass'''
+
         
         
 

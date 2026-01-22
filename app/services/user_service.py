@@ -233,7 +233,7 @@ class UserService:
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
         
-        OTP_VALIDITY_SECONDS = 30  # 30-second OTP validity
+        OTP_VALIDITY_SECONDS = 60  # 60 seconds OTP validity
 
     # Check if OTP expired
         otp_sent_at = user.get("otp_last_sent_at")
@@ -305,7 +305,7 @@ class UserService:
         if not user:
             raise HTTPException(404, "User not found")
 
-        OTP_VALIDITY_SECONDS = 30
+        OTP_VALIDITY_SECONDS = 60
 
         otp_sent_at = user.get("otp_last_sent_at")
         if not otp_sent_at or (datetime.utcnow() - otp_sent_at).total_seconds() > OTP_VALIDITY_SECONDS:
@@ -355,10 +355,10 @@ class UserService:
 #verify otp
     async def resend_otp(self, email: str, otp_type: str):
     
-        OTP_VALIDITY_SECONDS = 30    # OTP expires after 30 seconds
-        RESEND_COOLDOWN_SECONDS = 30  # Minimum time before resending OTP
+        OTP_VALIDITY_SECONDS = 60    # OTP expires after 60 seconds
+        RESEND_COOLDOWN_SECONDS = 60  # Minimum time before resending OTP
 
-        # 1️⃣ Find user
+        #Find user
         user = self.user_collection.find_one({"email": email})
         if not user:
             raise HTTPException(404, "User not found")
@@ -366,7 +366,7 @@ class UserService:
         now = datetime.utcnow()
         last_sent = user.get("otp_last_sent_at")
 
-        # 2️⃣ Check resend cooldown
+        # Check resend cooldown
         if last_sent:
             elapsed = (now - last_sent).total_seconds()
             if elapsed < RESEND_COOLDOWN_SECONDS:
@@ -378,16 +378,16 @@ class UserService:
                     }
                 )
 
-        # 3️⃣ Generate new 4-digit OTP
+        # Generate new 4-digit OTP
         code = str(secrets.randbelow(9000) + 1000)
 
-        # 4️⃣ Prepare update data
+        # Prepare update data
         update_data = {
             "otp_last_sent_at": now,
             "updated_at": now
         }
 
-        # 5️⃣ Update user document and send OTP email
+        #  Update user document and send OTP email
         if otp_type == "verify_email":
             update_data["signup_code"] = code
             await self.email_service.send_verification_code(

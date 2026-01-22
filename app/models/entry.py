@@ -4,26 +4,29 @@ from typing import Optional, List
 class DiaryEntry(BaseModel):
     id: str
     user_id: str
-    title: str
+    title: Optional[str]
     content: str
     date: str
     timestamp: str
     mood: Optional[str] = None
+    emoji: Optional[str] = None 
     voice_file_path: Optional[str] = None #This is the file path (location) of the voice recording for a diary entry.
     ##Optional[str] means it may or may not be provided,If the user hasn’t recorded a voice note, it defaults to None
     has_voice: bool = False #A boolean flag indicating whether the diary entry has a voice recording,False by default → no voice note is attached.If a user uploads a voice note, this can be set to True
     transcription: Optional[str] = None #This is the text version of the voice recording (the transcription).If the voice hasn’t been transcribed yet, it will be None.
 
 class DiaryEntryCreate(BaseModel):
-    title: str
+    title: Optional[str]
     content: str
     mood: Optional[str] = None
+    emoji: Optional[str] = None 
     
 
 class DiaryEntryUpdate(BaseModel):
     title: Optional[str] = None
     content: Optional[str] = None
     mood: Optional[str] = None
+    emoji: Optional[str] = None 
     
 
 #If you didn’t use Optional and kept them as just str, FastAPI would require the user to provide all three fields every time they update, which doesn’t make sense for updates.
@@ -32,11 +35,12 @@ class DiaryEntryUpdate(BaseModel):
 class DiaryEntryResponse(BaseModel):
     id: str
     user_id: str
-    title: str
+    title: Optional[str]
     content: str
     created_at: str
     updated_at: str
     mood: Optional[str] = None
+    emoji: Optional[str] = None 
     voice_file_path: Optional[str] = None
     transcription: Optional[str] = None
     has_voice: bool = False

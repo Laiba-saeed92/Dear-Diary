@@ -6,6 +6,9 @@ from app.api.deps import get_current_active_user, get_current_user
 from app.models.user import User
 from fastapi import HTTPException
 import traceback
+#from app.services.voice_service import voice_service
+from datetime import datetime
+
 
 
 router = APIRouter()
@@ -20,7 +23,7 @@ async def create_entry(
     """
     try:
         print("Creating entry for user:", current_user["id"])
-        entry = diary_service.create_entry(current_user["id"], entry_data.dict())
+        entry = await diary_service.create_entry(current_user["id"], entry_data.dict())
         return entry
     except HTTPException:
         raise
@@ -29,7 +32,7 @@ async def create_entry(
         print(traceback.format_exc())  # prints full error to console
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.post("/entries/voice", response_model=DiaryEntryResponse, status_code=201)
+'''@router.post("/entries/voice", response_model=DiaryEntryResponse, status_code=201)
 async def create_entry_with_voice(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
@@ -40,8 +43,7 @@ async def create_entry_with_voice(
     Create diary entry from voice recording
     Voice file will be transcribed and saved as diary entry
     """
-    from app.services.voice_service import voice_service
-    from datetime import datetime
+
     
     try:
         # Process voice file
@@ -60,7 +62,7 @@ async def create_entry_with_voice(
         entry = diary_service.create_entry(current_user.id, entry_dict)
         return entry
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e))'''
 
 @router.get("/entries", response_model=List[DiaryEntryResponse])
 async def get_entries(
@@ -69,6 +71,7 @@ async def get_entries(
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     mood: Optional[str] = None,
+    emoji: Optional[str] = None,
 
     current_user: User = Depends(get_current_active_user)
 ):
@@ -84,6 +87,8 @@ async def get_entries(
         date_from=date_from,
         date_to=date_to,
         mood=mood,
+        emoji=emoji,
+        
     )
     return entries
 
