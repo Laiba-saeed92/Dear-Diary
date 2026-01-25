@@ -36,7 +36,7 @@ async def get_all_users(
     """
     Get all users; requires active logged-in user
     """
-    return await service.get_all_users()
+    return service.get_all_users()
 
 
 # Delete current user (soft delete)

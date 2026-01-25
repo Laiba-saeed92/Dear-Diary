@@ -330,27 +330,29 @@ class UserService:
 
 
     #Reset password
-    def reset_password(self, email: str,reset_code: str, new_password: str):
-        """Reset password endpoint logic"""
-        user = self.user_collection.find_one({
-        "email": email,
-        "reset_code": reset_code})
+    def change_password(self, user_id: str, current_password: str, new_password: str):
+        user = self.user_collection.find_one({"_id": ObjectId(user_id)})
+
         if not user:
-            raise HTTPException(status_code=400, detail="Invalid email or reset code")
-        #hash new password using bcrypt (same as signup)
-        salt = bcrypt.gensalt(10)
-        hashed_password = bcrypt.hashpw(
-        new_password.encode("utf-8"),
-        salt
+         return False
+
+        if not bcrypt.checkpw(
+         current_password.encode("utf-8"),
+         user["password"].encode("utf-8")
+    ):
+         return False
+
+        hashed = bcrypt.hashpw(
+            new_password.encode("utf-8"),
+            bcrypt.gensalt(10)
         ).decode("utf-8")
+
         self.user_collection.update_one(
-            {"_id": user["_id"]},
-            {"$set": {"password": hashed_password}, "$unset": {"reset_code": ""}}
+        {"_id": user["_id"]},
+        {"$set": {"password": hashed}}
         )
 
-
-
-
+        return True
 
 #verify otp
     async def resend_otp(self, email: str, otp_type: str):

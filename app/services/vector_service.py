@@ -18,15 +18,18 @@ class VectorService:
 
         index = faiss.IndexFlatIP(cls._dimension)
 
-        if not vectors:
-            print("No vectors found in Mongo")
+    # SAFETY FILTER
+        valid_vectors = [v for v in vectors if "embedding" in v]
+
+        if not valid_vectors:
+            print("No valid vectors found in Mongo")
             cls._indices[user_id] = index
             return
 
         embeddings = np.asarray(
-            [v["embedding"] for v in vectors],
+            [v["embedding"] for v in valid_vectors],
             dtype="float32"
-            )
+    )
 
         index.add(embeddings)
         cls._indices[user_id] = index
@@ -52,12 +55,18 @@ class VectorService:
             embedding = embedding[0]
 
         vector = np.asarray(embedding, dtype="float32").reshape(1, -1)
+        faiss.normalize_L2(vector)
         index = cls.get_index(metadata["user_id"])
         index.add(vector)
         faiss_id = index.ntotal - 1
         
+        if isinstance(embedding, np.ndarray):
+            embedding_to_save = embedding.flatten().tolist()
+        else:
+            embedding_to_save = list(embedding)
 
-        doc = {**metadata, "text": text, "faiss_id": faiss_id}
+        doc = {**metadata, "text": text, "faiss_id": faiss_id, "embedding": embedding_to_save}
+
 
         if settings.USE_MONGODB:
             await asyncio.to_thread(vector_collection.insert_one, doc)
@@ -76,6 +85,7 @@ class VectorService:
             embedding = embedding[0]
 
         vector = np.asarray(embedding, dtype="float32").reshape(1, -1)
+        faiss.normalize_L2(vector) 
         if user_id not in cls._indices or cls._indices[user_id].ntotal == 0:
          await cls.rebuild_index(user_id)
 

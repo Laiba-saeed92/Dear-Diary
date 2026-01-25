@@ -103,7 +103,7 @@ class DiaryService:
             entries = [serialize_doc(entry)  for entry in entries]
                
         else:
-            entries = json_storage.get_entries_by_user(user_id)
+            entries = json_storage.get_user_entries(user_id)
         
         filtered_entries = entries
         

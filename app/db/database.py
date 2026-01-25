@@ -2,12 +2,20 @@ from pymongo import MongoClient
 from pymongo.server_api import ServerApi
 from app.core.config import settings
 
-client = MongoClient(
-    settings.MONGODB_URI,
-    server_api=ServerApi("1")
-)
 
-db = client["deardiary"]
+if settings.USE_MONGODB:
+    mongo_uri = settings.MONGO_URI_PROD if getattr(settings, "USE_PROD_DB", False) else settings.MONGO_URI_DEV
+
+    client = MongoClient(
+    mongo_uri,
+    server_api=ServerApi("1") ) # ensures modern server API
+    # Database Selection
+    db = client["deardiary_dev"]
+else:
+    db = None
+
+# Database Selection
+
 
 entry_collection = db["entries"]
 user_collection = db["users"]
@@ -16,3 +24,4 @@ insights_collection = db["insights"]
 conversation_collection= db["conversations"]
 chat_collection= db["chat_messages"]
 vector_collection= db["vectors"]
+print(db.list_collection_names()) 
