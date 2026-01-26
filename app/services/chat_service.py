@@ -9,6 +9,8 @@ from app.services.rag_service import RAGService
 
 #from app.services.entry_service import diary_service
 from app.utils.gemini import GeminiService
+from bson import ObjectId
+from fastapi import HTTPException
 
 
 class ChatService:
@@ -24,11 +26,21 @@ class ChatService:
             title = message[:50]  # first 50 chars for title
             conversation_id = await ConversationService.create(user_id, title)
             print(f"Created new conversation: {conversation_id}")
+        else:
+    # Convert frontend input to string if needed (optional validation)
+            
+            try:
+                ObjectId(conversation_id)
+            except Exception:
+                raise HTTPException(
+                        status_code=400,
+                        detail="Invalid conversation_id. Must be MongoDB ObjectId"
+        )
 
         # Prepare chat document
         chat_doc = { #if we have conversation id this format is inserted in db
             
-            "conversation_id": conversation_id,
+            "conversation_id":  str(conversation_id), # Mongo _id as string
             "user_id": user_id,
             #"role": "user",
             "chat_by_user": True, 

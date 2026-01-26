@@ -99,7 +99,7 @@ class InsightsService:
             if (dt := parse_datetime(e.get("created_at")))
             and dt.replace(tzinfo=None) >= last_7_days
         ]
-
+    
         mood_scores = {
             "Happy": 3,
             "Calm": 2,

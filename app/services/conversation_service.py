@@ -15,11 +15,12 @@ class ConversationService:
     @staticmethod
     async def create(user_id: str, title: str) -> str:
         title = title[:50]
-        conversation_id = f"conv_{uuid.uuid4().hex[:8]}"
+        
         convo_doc = {
             
             "user_id": user_id,
-            "conversation_id": conversation_id,
+            "id": str(len(data.get("conversations", [])) + 1),
+            #"conversation_id": conversation_id,
             "title": title,
             "created_at": datetime.utcnow(),
             "updated_at": datetime.utcnow(),
@@ -27,7 +28,8 @@ class ConversationService:
         }
 
         if settings.USE_MONGODB:
-            await asyncio.to_thread(conversation_collection.insert_one, convo_doc)
+            result = await asyncio.to_thread(conversation_collection.insert_one, convo_doc)
+            conversation_id = str(result.inserted_id)
         else:
             data = json_storage._load_data()
             conversations = data.get("conversations", [])
@@ -47,13 +49,25 @@ class ConversationService:
         else:
             data = json_storage._load_data()
             return [c for c in data.get("conversations", []) if c["user_id"] == user_id and not c.get("is_deleted")]
+        
+        
+        
+        
 
     @staticmethod
     async def get_by_id(conversation_id: str, user_id: str) -> ConversationResponse:
         if settings.USE_MONGODB:
+            try:
+                obj_id = ObjectId(conversation_id)
+            except Exception:
+                raise HTTPException(status_code=400, detail="Invalid conversation ID")
+              
+             
+             
+             
             conversation_doc = await asyncio.to_thread(
             conversation_collection.find_one,
-            {"conversation_id": conversation_id, "user_id": user_id, "is_deleted": False}
+            {"_id": obj_id, "user_id": user_id, "is_deleted": False}
         )
             if not conversation_doc:
                 raise HTTPException(status_code=404, detail="Conversation not found")
@@ -71,19 +85,21 @@ class ConversationService:
             chat_docs = [c for c in data.get("chats", []) if c["conversation_id"] == conversation_id]
         if "_id" in conversation_doc and "conversation_id" not in conversation_doc:
             conversation_doc["conversation_id"] = str(conversation_doc["_id"])
+            conversation_doc.pop("_id", None)
         return ConversationService.to_response(conversation_doc, chat_docs)
 
             
 
     #Serialize and return
-        return ConversationService.to_response(conversation_doc, chat_docs)
+        #return ConversationService.to_response(conversation_doc, chat_docs)
 
     @staticmethod
     async def update_title(conversation_id: str, title: str, user_id: str) -> Optional[dict]:
         title = title[:50]
         if settings.USE_MONGODB:
+            obj_id = ObjectId(conversation_id)
             result = await asyncio.to_thread(lambda: conversation_collection.find_one_and_update(
-                {"conversation_id": conversation_id, "user_id": user_id, "is_deleted": False},
+                {"_id": obj_id, "user_id": user_id, "is_deleted": False},
                 {"$set": {"title": title, "updated_at": datetime.utcnow()}},
                 return_document=True
             ))
@@ -102,9 +118,10 @@ class ConversationService:
     @staticmethod
     async def delete(conversation_id: str, user_id: str) -> bool:
         if settings.USE_MONGODB:
+                obj_id = ObjectId(conversation_id)
                 try:
                     result = await asyncio.to_thread(lambda: conversation_collection.update_one(
-                 {"conversation_id": conversation_id, "user_id": user_id},
+                 {"_id": obj_id, "user_id": user_id},
                     {"$set": {"is_deleted": True}}
             ))
                 except Exception:
@@ -127,8 +144,9 @@ class ConversationService:
         """
         Serialize a conversation along with its chats.
         """
-        if "conversation_id" not in conversation_doc:
-            raise ValueError("Conversation missing conversation_id")
+        conversation_id = str(conversation_doc.get("_id")) if "_id" in conversation_doc else conversation_doc.get("id")
+        #if "conversation_id" not in conversation_doc:
+            #raise ValueError("Conversation missing conversation_id")
 
         chat_responses = []
         if chat_docs:
@@ -144,7 +162,8 @@ class ConversationService:
                 )
 
         return ConversationResponse(
-            conversation_id=conversation_doc["conversation_id"],
+            #conversation_id=conversation_doc["conversation_id"],
+            id=conversation_id or "",
             title=conversation_doc.get("title", "Untitled"),
             created_at=conversation_doc["created_at"],
             chats=chat_responses

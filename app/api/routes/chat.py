@@ -5,6 +5,7 @@ from datetime import datetime
 from app.models.conversation import ChatCreateRequest, ChatResponse
 from app.services.chat_service import ChatService
 from app.api.deps import get_current_user
+from fastapi import HTTPException
 
 router = APIRouter()
 
@@ -31,9 +32,16 @@ async def new_chat(data: ChatCreateRequest, user=Depends(get_current_user)):
 async def existing_chat(data: ChatCreateRequest, user=Depends(get_current_user)):
     """
     Add a new message to an existing conversation.
+
     """
-    if not data.conversation_id:
-        raise ValueError("conversation_id is required for existing chat")
+    from bson import ObjectId
+    try:
+        ObjectId(data.conversation_id)
+    except Exception:
+        raise HTTPException(
+        status_code=400,
+        detail="Invalid conversation_id"
+    )
 
     chat_response = await ChatService.create_chat(
         user_id=user["id"],

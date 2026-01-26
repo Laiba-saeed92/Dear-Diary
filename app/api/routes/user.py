@@ -94,7 +94,7 @@ async def update_profile(
 @router.put("/change-password")
 async def change_password(
     password_change: PasswordChange,
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
     service: UserService = Depends(get_user_service)
 ):
     print("Current user ID from token:", current_user["id"])

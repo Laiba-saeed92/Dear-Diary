@@ -58,15 +58,10 @@ class DiaryService:
 
 #Insert into MongoDB
           result = entry_collection.insert_one(entry)
-          entry_id = entry_collection.find_one({"_id": result.inserted_id})
-          
-          print("anything",result.inserted_id)
+          entry_id = str(result.inserted_id)  # <-- this is just the ID string
 
-#Attach the generated _id
-        #   entry["_id"] = result.inserted_id
-
-#Serialize for returning (convert _id -> id)
-          created_entry = serialize_doc(entry_id)
+# Serialize for returning (optional)
+          created_entry = serialize_doc(entry_collection.find_one({"_id": result.inserted_id}))
         else:
           created_entry = json_storage.create_entry(entry)
         print(" Entry content length:", len(entry["content"] or ""))
@@ -80,7 +75,7 @@ class DiaryService:
             await VectorService.add_embeddings(
                 embedding=embedding,
                 text=chunk,
-                metadata={"user_id":  str(user_id), "entry_id": str(entry_id), "chunk_index": i  }
+                metadata={"user_id":  str(user_id), "entry_id": entry_id, "chunk_index": i  }
             )
 
             

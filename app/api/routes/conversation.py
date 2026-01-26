@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
 from typing import List
-import uuid
 from app.models.conversation import ConversationResponse
 from app.services.conversation_service import ConversationService
 from app.api.deps  import get_current_user
