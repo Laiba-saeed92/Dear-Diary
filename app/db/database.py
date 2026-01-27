@@ -4,13 +4,16 @@ from app.core.config import settings
 
 
 if settings.USE_MONGODB:
-    mongo_uri = settings.MONGO_URI_PROD if getattr(settings, "USE_PROD_DB", False) else settings.MONGO_URI_DEV
+    mongo_uri = settings.MONGODB_URI_PROD if getattr(settings, "USE_PROD_DB", False) else settings.MONGO_URI_DEV
 
     client = MongoClient(
     mongo_uri,
     server_api=ServerApi("1") ) # ensures modern server API
     # Database Selection
-    db = client["deardiary_dev"]
+    if settings.USE_PROD_DB:
+        db = client["deardiary"]
+    else:
+        db = client["deardiary_dev"]
 else:
     db = None
 
