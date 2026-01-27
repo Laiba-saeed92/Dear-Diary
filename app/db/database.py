@@ -10,7 +10,10 @@ if settings.USE_MONGODB:
     mongo_uri,
     server_api=ServerApi("1") ) # ensures modern server API
     # Database Selection
-    db = client["deardiary_dev"]
+    if settings.USE_PROD_DB:
+        db = client["deardiary"]
+    else:
+        db = client["deardiary_dev"]
 else:
     db = None
 
