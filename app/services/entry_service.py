@@ -13,6 +13,8 @@ from typing import Optional, Tuple
 from app.utils.embeddings import EmbeddingService
 from app.utils.text_chunker import chunk_text  
 from app.services.vector_service import VectorService
+import math
+
 
 
 class DiaryService:
@@ -88,32 +90,65 @@ class DiaryService:
         
     
     def get_user_entries(
-        self, user_id: str, skip: int = 0, limit: int = 100,
+        self, user_id: str, page: int = 0, limit: int = 10,
         date_from: Optional[str] = None, date_to: Optional[str] = None,
         mood: Optional[str] = None,
         emoji: Optional[str] = None,
     ) -> List[Dict]:
-        if settings.USE_MONGODB:
-            entries = list(entry_collection.find({"user_id": user_id}).sort("timestamp", -1))
-            entries = [serialize_doc(entry)  for entry in entries]
-               
-        else:
-            entries = json_storage.get_user_entries(user_id)
-        
-        filtered_entries = entries
-        
-        if date_from:
-            filtered_entries = [e for e in filtered_entries if e.get("date") >= date_from]
-        if date_to:
-            filtered_entries = [e for e in filtered_entries if e.get("date") <= date_to]
+        """
+        Get paginated diary entries for a user.
+        Filters: date_from, date_to, mood, emoji
+        Returns a dictionary:
+        {
+            "page": int,
+            "limit": int,
+            "total": int,
+            "totalPages": int,
+            "data": List[Dict]
+         }
+         """
+
+    # sanitize page & limit
+        page = max(page, 1)
+        limit = min(max(limit, 1), 50)
+        skip = (page - 1) * limit
+
+    # Build MongoDB query
+        query = {"user_id": user_id}
+
+        if date_from or date_to:
+            query["timestamp"] = {}
+            if date_from:
+                query["timestamp"]["$gte"] = date_from
+            if date_to:
+                query["timestamp"]["$lte"] = date_to
+
         if mood:
-            filtered_entries = [e for e in filtered_entries if e.get("mood") == mood]
+            query["mood"] = mood
+
         if emoji:
-            filtered_entries = [e for e in filtered_entries if e.get("emoji") == emoji]
+            query["emoji"] = emoji
+
+    # Fetch entries from MongoDB
+        cursor = (
+            entry_collection
+            .find(query)
+            .sort("timestamp", -1)  # latest entries first
+            .skip(skip)
+            .limit(limit)
+         )
+
+        total = entry_collection.count_documents(query)
+
+        return {
+         "page": page,
+         "limit": limit,
+         "total": total,
+         "totalPages": math.ceil(total / limit),
+         "data": [serialize_doc(entry) for entry in cursor]
+         }
     
-        
-        filtered_entries.sort(key=lambda x: x.get("timestamp", ""), reverse=True)
-        return filtered_entries[skip:skip+limit]
+    
     
     def get_entry(self, entry_id: str) -> Optional[Dict]:
         if not ObjectId.is_valid(entry_id):

@@ -13,6 +13,7 @@ class User(BaseModel): #for user router responses
     is_deleted: bool = False
     email_verified: bool = False
     deleted_at: Optional[datetime] = None
+    notification_enabled: bool= True
     
 class UserUpdate(BaseModel):    #for user profile updation
     first_name: Optional[str]= None

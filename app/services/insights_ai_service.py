@@ -13,7 +13,7 @@ class InsightsAIService:
         if not entries:
             return {"summary": "Not enough entries to generate insights yet."}
 
-        # 🔹 Take recent entries only (context-safe)
+        # Take recent entries only (context-safe)
         recent_entries = sorted(
             entries, key=lambda e: e["created_at"], reverse=True
         )[:10]

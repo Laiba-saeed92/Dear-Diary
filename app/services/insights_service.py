@@ -216,30 +216,12 @@ class InsightsService:
             
             
     @staticmethod
-    async def build_insights(entries: list, signals: dict) -> MonthlyReport:
-        moods = Counter(e.get("mood") for e in entries if e.get("mood"))
-        dominant_mood = moods.most_common(1)[0][0] if moods else "balanced"
-
-        themes = ["work", "family", "stress", "relaxation", "learning"]
-        text = " ".join(e["content"].lower() for e in entries)
-        top_themes = [t for t in themes if t in text][:3]
-
-        hours = [
-            parse_datetime(e.get("created_at")).hour
-            for e in entries
-            if parse_datetime(e.get("created_at")) is not None
-        ]
-
-# Find the hour with the most entries
-        best_hour = max(set(hours), key=hours.count) if hours else None
-
-        signals = {
-            "dominant_mood": dominant_mood,
-            "top_themes": top_themes,
-            "best_time": f"{best_hour}:00" if best_hour else "varied",
-            "entry_count": len(entries)
-        }
-
-        ai_summary_dict  = await InsightsAIService.generate_ai_summary(entries, signals)
-
+    async def build_insights(entries: list, signals: dict):
+        """
+        AI-powered monthly summary
+        """
+        ai_summary_dict = await InsightsAIService.generate_ai_summary(
+            entries=entries,
+            signals=signals
+    )
         return ai_summary_dict

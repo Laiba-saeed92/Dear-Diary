@@ -202,7 +202,13 @@ class UserService:
             "otp_last_sent_at": datetime.utcnow(), 
             "is_deleted": False,
             "created_at": datetime.utcnow(),
-            "updated_at": datetime.utcnow()
+            "updated_at": datetime.utcnow(),
+            "reset_code_used": False,
+            "deleted_at": datetime.utcnow(),
+            "is_active": True,
+            "notifications_enabled": True,
+          
+            
         }
 
         #Insert user (ONLY ONCE)

@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
 from typing import List, Optional
 from app.services.entry_service import diary_service
-from app.models.entry import DiaryEntryCreate, DiaryEntryUpdate, DiaryEntryResponse
+from app.models.entry import DiaryEntryCreate, DiaryEntryUpdate, DiaryEntryResponse, PaginatedResponse
 from app.api.deps import get_current_active_user, get_current_user
 from app.models.user import User
 from fastapi import HTTPException
@@ -32,42 +32,14 @@ async def create_entry(
         print(traceback.format_exc())  # prints full error to console
         raise HTTPException(status_code=500, detail=str(e))
 
-'''@router.post("/entries/voice", response_model=DiaryEntryResponse, status_code=201)
-async def create_entry_with_voice(
-    file: UploadFile = File(...),
-    title: Optional[str] = Form(None),
-    mood: Optional[str] = Form(None),
-    current_user: User = Depends(get_current_active_user)
-):
-    """
-    Create diary entry from voice recording
-    Voice file will be transcribed and saved as diary entry
-    """
 
-    
-    try:
-        # Process voice file
-        voice_result = voice_service.process_voice_entry(file, current_user.id)
-        
-        # Prepare entry data
-        entry_dict = {
-            "title": title or f"Voice Entry - {datetime.now().strftime('%Y-%m-%d')}",
-            "content": voice_result["transcription"],
-            "mood": mood,
-            "voice_file_path": voice_result["file_path"],
-            "transcription": voice_result["transcription"],
-            "has_voice": True
-        }
-        
-        entry = diary_service.create_entry(current_user.id, entry_dict)
-        return entry
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))'''
 
-@router.get("/entries", response_model=List[DiaryEntryResponse])
+        
+
+@router.get("/entries", response_model=PaginatedResponse[DiaryEntryResponse])
 async def get_entries(
-    skip: int = 0,
-    limit: int = 100,
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=50),
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     mood: Optional[str] = None,
@@ -82,7 +54,7 @@ async def get_entries(
     print("my current user",current_user)
     entries = diary_service.get_user_entries(
         current_user["id"],
-        skip=skip,
+        page=page,
         limit=limit,
         date_from=date_from,
         date_to=date_to,
@@ -91,6 +63,7 @@ async def get_entries(
         
     )
     return entries
+
 
 @router.get("/entries/{entry_id}", response_model=DiaryEntryResponse)
 async def get_entry(

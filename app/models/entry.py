@@ -1,5 +1,7 @@
 from pydantic import BaseModel
 from typing import Optional, List
+from typing import Generic, List, TypeVar
+from pydantic import BaseModel
 
 class DiaryEntry(BaseModel):
     id: str
@@ -44,4 +46,16 @@ class DiaryEntryResponse(BaseModel):
     voice_file_path: Optional[str] = None
     transcription: Optional[str] = None
     has_voice: bool = False
+    
+
+
+T = TypeVar("T")
+
+class PaginatedResponse(BaseModel, Generic[T]):
+    page: int
+    limit: int
+    total: int
+    totalPages: int
+    data: List[T]
+
     
