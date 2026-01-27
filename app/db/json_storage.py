@@ -1,72 +1,85 @@
+# app/db/json_storage.py
 import json
-from pathlib import Path
+import os
 from threading import Lock
 
-
-# Make sure the file path exists
-JSON_FILE = Path("entries.json")
-
-# Ensure the file exists
-if not JSON_FILE.exists():
-    JSON_FILE.write_text("[]", encoding="utf-8")
-
-# Thread-safe lock for file access
-lock = Lock()
-
+DATA_FILE = "data.json"
 
 class JSONStorage:
+    """
+    A simple JSON-based storage to mimic MongoDB collections.
+    Stores entries, chats, vectors, and conversations in one file.
+    Thread-safe with a lock for concurrent writes.
+    """
     def __init__(self):
-        # Load existing entries from file or start empty
-        if JSON_FILE.exists():
-            with open(JSON_FILE, "r", encoding="utf-8") as f:
-                try:
-                    self.entries = json.load(f)
-                except json.JSONDecodeError:
-                    self.entries = []
-        else:
-            self.entries = []
+        self.lock = Lock()
+        # Initialize data file if it doesn't exist
+        if not os.path.exists(DATA_FILE):
+            with open(DATA_FILE, "w") as f:
+                json.dump({
+                    "entries": [],
+                    "chats": [],
+                    "vectors": [],
+                    "conversations": []
+                }, f)
 
-    def save_to_file(self):
-        """Save current entries to the JSON file."""
-        with lock:
-            with open(JSON_FILE, "w", encoding="utf-8") as f:
-                json.dump(self.entries, f, indent=2, ensure_ascii=False)
+    def _load_data(self):
+        with self.lock:
+            with open(DATA_FILE, "r") as f:
+                return json.load(f)
 
-    def create_entry(self, entry_data: dict) -> dict:
-        """Add a new entry and return it."""
-        self.entries.append(entry_data)
-        self.save_to_file()
-        return entry_data
+    def _save_data(self, data):
+        with self.lock:
+            with open(DATA_FILE, "w") as f:
+                json.dump(data, f, indent=2)
 
-    def get_entries_by_user(self, user_id: str) -> list:
-        """Return all entries for a user."""
-        return [entry for entry in self.entries if entry.get("user_id") == user_id]
+    # ----------------- Entry Methods -----------------
+    def create_entry(self, entry: dict) -> dict:
+        data = self._load_data()
+        entry["_id"] = str(len(data["entries"]) + 1)
+        data["entries"].append(entry)
+        self._save_data(data)
+        return entry
 
-    def get_entry(self, entry_id: str) -> dict | None:
-        """Return a single entry by ID."""
-        for entry in self.entries:
-            if entry.get("id") == entry_id:
-                return entry
-        return None
+    def get_entries(self, user_id: str):
+        data = self._load_data()
+        return [e for e in data["entries"] if e["user_id"] == user_id]
 
-    def update_entry(self, entry_id: str, update_data: dict) -> dict | None:
-        """Update an entry."""
-        for entry in self.entries:
-            if entry.get("id") == entry_id:
-                entry.update(update_data)
-                self.save_to_file()
-                return entry
-        return None
+    # ----------------- Chat Methods -----------------
+    def create_chat(self, chat: dict) -> dict:
+        data = self._load_data()
+        chat["_id"] = str(len(data["chats"]) + 1)
+        data["chats"].append(chat)
+        self._save_data(data)
+        return chat
 
-    def delete_entry(self, entry_id: str) -> bool:
-        """Delete an entry by ID."""
-        for i, entry in enumerate(self.entries):
-            if entry.get("id") == entry_id:
-                self.entries.pop(i)
-                self.save_to_file()
-                return True
-        return False
+    def get_chats(self, conversation_id: str):
+        data = self._load_data()
+        return [c for c in data["chats"] if c["conversation_id"] == conversation_id]
 
+    # ----------------- Vector Methods -----------------
+    def add_vector(self, vector_doc: dict):
+        data = self._load_data()
+        vector_doc["_id"] = str(len(data["vectors"]) + 1)
+        data["vectors"].append(vector_doc)
+        self._save_data(data)
+        return vector_doc
 
-# Single instance to import elsewhere
+    def get_vectors(self, user_id: str):
+        data = self._load_data()
+        return [v for v in data["vectors"] if v["user_id"] == user_id]
+
+    # ----------------- Conversation Methods -----------------
+    def create_conversation(self, conv: dict):
+        data = self._load_data()
+        conv["_id"] = str(len(data["conversations"]) + 1)
+        data["conversations"].append(conv)
+        self._save_data(data)
+        return conv
+
+    def get_conversations(self, user_id: str):
+        data = self._load_data()
+        return [c for c in data["conversations"] if c["user_id"] == user_id]
+
+# --------- Singleton instance ---------
 json_storage = JSONStorage()

@@ -14,7 +14,8 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
 
-    MONGODB_URI: str = Field(..., alias='MONGODB_URI')  # No default, must be set in .env
+    MONGODB_URI_PROD: str = Field(..., alias='MONGODB_URI_PROD')  # No default, must be set in .env
+    MONGO_URI_DEV: str =Field(..., alias='MONGODB_URI_DEV')
     CORS_ORIGINS: list[str] = []
     @property 
     def cors_origins_list(self) -> List[str]:
@@ -23,12 +24,14 @@ class Settings(BaseSettings):
         return self.CORS_ORIGINS
 
     GEMINI_API_KEY: Optional[str] = None #Optional is good if Gemini features are not always enabled
-    USE_MONGODB: bool = True  # Set to True to use MongoDB nd False for JSON storage
+    USE_PROD_DB: bool = False  # Set to True to use MongoDB nd False for JSON storage
+    USE_MONGODB: bool = False
     #JSON_STORAGE_PATH: str = "app/db/json_storage.py"
      #Email / SMTP settings required for EmailService
      ##This field may exist OR may be missing,If it is not set, the default is None, #Pydantic will not crash if .env doesn’t provide it
     class Config:
         env_file = ".env"
+        extra = "ignore"  # ignores unknown variables like USE_MONGODB
         
     SMTP_HOST: Optional[str] = None 
     SMTP_PORT: Optional[int] = None 

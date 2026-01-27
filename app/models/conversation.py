@@ -17,13 +17,15 @@ class ChatResponse(BaseModel):
         }
     
 class ConversationResponse(BaseModel):
-    conversation_id: str
+    #conversation_id: str
+    id: str
     title: str
     created_at: datetime
     chats: Optional[List[ChatResponse]] = []
 
 class CreateConversationResponse(BaseModel):
-    conversation_id: str
+    #conversation_id: str
+    id: str
 
 class RenameConversationRequest(BaseModel): #To rename the title if we want
     title: str

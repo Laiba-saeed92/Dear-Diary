@@ -5,8 +5,12 @@ from app.core.config import settings
 from app.db.database import chat_collection
 from app.services.conversation_service import ConversationService
 from typing import Optional
-from app.services.entry_service import diary_service
+from app.services.rag_service import RAGService
+
+#from app.services.entry_service import diary_service
 from app.utils.gemini import GeminiService
+from bson import ObjectId
+from fastapi import HTTPException
 
 
 class ChatService:
@@ -22,11 +26,21 @@ class ChatService:
             title = message[:50]  # first 50 chars for title
             conversation_id = await ConversationService.create(user_id, title)
             print(f"Created new conversation: {conversation_id}")
+        else:
+    # Convert frontend input to string if needed (optional validation)
+            
+            try:
+                ObjectId(conversation_id)
+            except Exception:
+                raise HTTPException(
+                        status_code=400,
+                        detail="Invalid conversation_id. Must be MongoDB ObjectId"
+        )
 
         # Prepare chat document
         chat_doc = { #if we have conversation id this format is inserted in db
             
-            "conversation_id": conversation_id,
+            "conversation_id":  str(conversation_id), # Mongo _id as string
             "user_id": user_id,
             #"role": "user",
             "chat_by_user": True, 
@@ -107,24 +121,6 @@ class ChatService:
 
 
 
-
-#LLMs understand clean natural-language context much better than raw JSON or DB objects.
-#Converts structured user entries into a readable, compact, human-style context block for the LLM.
-    @staticmethod
-    def format_entries(entries):
-        """
-        Convert user entries into context string
-        """
-        if not entries:
-            return "No prior user entries available."
-
-        formatted = []
-        for entry in entries:
-            formatted.append(
-                f"- {entry.get('title', '')}: {entry.get('content', '')}"
-            )
-
-        return "\n".join(formatted)
     
     
     
@@ -137,53 +133,61 @@ class ChatService:
         user_id: str,
         conversation_id: str,
         recent_message: str
-    ):
-        #Chat history (user + assistant)
-        chats = await ChatService.get_chat_history(conversation_id)
+        ):
+        chats = await ChatService.get_chat_history(conversation_id, limit=10)
         chat_history = ChatService.format_chat_history(chats)
+        """
+        Delegates AI generation to RAGService
+        """
 
-        #Long-term memory
-        entries = diary_service.get_user_entries(user_id)
-        entry_context = ChatService.format_entries(entries)
+        #Ask RAG (semantic search + Gemini)
+        rag_result = await RAGService.retrieve(
+            user_id=user_id,
+            query=recent_message,
+            top_k=5
+        )
+        print("RAG RESULT:", rag_result)
 
-        # System prompt
+        retrieved_context = rag_result["context"]
+        
+        #System prompt
         system_prompt = f"""
-        You are a helpful AI assistant.
-        Use the user's personal entries and prior conversation context
-        to answer the current question accurately.
-
-        USER ENTRIES:
-        {entry_context} 
-        """      
-        ##We are giving entries to the LLM but indirectly inside the system prompt. Entries are not messages, not dialog but background knowledge
-        #So they must be injected as text, not as separate messages, Entries are always “in the assistant’s head” not something being said in the chat.
-        #Build LLM messages (order is very critical)
+            You are a personal diary assistant that remembers user habits, preferences, and past entries.
+            Context from user: <list of relevant entries and previous conversation>
+ 
+        MEMORY:
+        {retrieved_context}
+        
+        """
+        
         messages = [
-            {"role": "system", "content": system_prompt}, #it will give rules + entries, defines truth & rules
-            *chat_history,                 #Chat history is dialogue not rules or facts  so it must stay as messages, not be collapsed into the system prompt,but only as a summary, not raw dialogue
-            {"role": "user", "content": recent_message}    #current question
+        {"role": "system", "content":system_prompt },
+        {"role": "system", "content": f"Here are user entries / context for this conversation:\n{retrieved_context}"},
+        *chat_history,
+        {"role": "user", "content": recent_message}
         ]
 
-        #Call Gemini
-        ai_response = await GeminiService.generate_response(messages)
-        
-        ai_chat_doc={
-                "conversation_id": conversation_id,
-                "content": ai_response,
-                "chat_by_user": False,
-                "created_at": datetime.utcnow()
-            }
+        # Call Gemini
+        ai_text = await GeminiService.generate_response(messages)
 
-        
-        result= await asyncio.to_thread(
-            chat_collection.insert_one, ai_chat_doc
+        #Save AI response
+        ai_chat_doc = {
+            "conversation_id": conversation_id,
+            "user_id": user_id,
+            "content": ai_text,
+            "chat_by_user": False,
+            "created_at": datetime.utcnow()
+        }
+
+        result = await asyncio.to_thread(
+            chat_collection.insert_one,
+            ai_chat_doc
         )
 
         return {
-            
-          "id": str(result.inserted_id),
-          "conversation_id": conversation_id,
-          "content": ai_response,
-          "chat_by_user": False,
-          "created_at": ai_chat_doc["created_at"]
-    }
+            "id": str(result.inserted_id),
+            "conversation_id": conversation_id,
+            "content": ai_text,
+            "chat_by_user": False,
+            "created_at": ai_chat_doc["created_at"]
+        }
