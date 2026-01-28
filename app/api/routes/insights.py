@@ -8,7 +8,8 @@ router = APIRouter(prefix="/insights", tags=["Insights"])
 
 
 def get_entries(user: User):
-    return diary_service.get_user_entries(user["id"])
+    result = diary_service.get_user_entries(user["id"])
+    return result["data"]
 
 
 @router.get("/overview")

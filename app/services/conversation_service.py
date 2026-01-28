@@ -19,7 +19,7 @@ class ConversationService:
         convo_doc = {
             
             "user_id": user_id,
-            "id": str(len(data.get("conversations", [])) + 1),
+            #"id": str(len(data.get("conversations", [])) + 1),
             #"conversation_id": conversation_id,
             "title": title,
             "created_at": datetime.utcnow(),

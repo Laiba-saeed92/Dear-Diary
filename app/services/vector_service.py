@@ -8,7 +8,7 @@ from app.db.json_storage import json_storage
 
 class VectorService:
     _indices: dict[str, faiss.IndexFlatIP] = {}
-    _dimension = 768  # Gemini embedding size
+    _dimension = 3072  # Gemini embedding size
 
     @classmethod
     async def rebuild_index(cls, user_id: str):

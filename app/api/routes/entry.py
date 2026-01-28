@@ -44,6 +44,7 @@ async def get_entries(
     date_to: Optional[str] = None,
     mood: Optional[str] = None,
     emoji: Optional[str] = None,
+    search: Optional[str] = None,
 
     current_user: User = Depends(get_current_active_user)
 ):
@@ -60,6 +61,7 @@ async def get_entries(
         date_to=date_to,
         mood=mood,
         emoji=emoji,
+        search=search
         
     )
     return entries

@@ -94,6 +94,7 @@ class DiaryService:
         date_from: Optional[str] = None, date_to: Optional[str] = None,
         mood: Optional[str] = None,
         emoji: Optional[str] = None,
+        search: Optional[str] = None
     ) -> List[Dict]:
         """
         Get paginated diary entries for a user.
@@ -115,6 +116,14 @@ class DiaryService:
 
     # Build MongoDB query
         query = {"user_id": user_id}
+        
+        # Add search filter if provided
+        if search:
+           query["$or"] = [
+            {"title": {"$regex": search, "$options": "i"}},
+            {"content": {"$regex": search, "$options": "i"}},
+            {"mood": {"$regex": search, "$options": "i"}}
+        ]
 
         if date_from or date_to:
             query["timestamp"] = {}
@@ -147,6 +156,8 @@ class DiaryService:
          "totalPages": math.ceil(total / limit),
          "data": [serialize_doc(entry) for entry in cursor]
          }
+    
+    
     
     
     
