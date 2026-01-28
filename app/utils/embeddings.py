@@ -4,7 +4,7 @@ import google.generativeai as genai
 genai.configure(api_key=settings.GEMINI_API_KEY)
 
 class EmbeddingService:
-    model = "models/text-embedding-004"
+    model = "gemini-embedding-001"
 
     @staticmethod
     async def embed(text: str) -> list[float]:
