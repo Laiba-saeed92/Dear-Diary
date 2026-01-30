@@ -122,20 +122,22 @@ async def update_entry(
     """
     
     
-    entry = diary_service.get_entry(entry_id)
+    entry = await diary_service.get_entry(entry_id)
     print(entry)
     
     if not entry or entry.get("user_id") != current_user["id"]:
         raise HTTPException(status_code=404, detail="Entry not found")
     
     try:
-        updated = diary_service.update_entry(entry_id, entry_data.dict(exclude_unset=True))
+        updated = await diary_service.update_entry(entry_id, entry_data.dict(exclude_unset=True))
         print("c", update_entry)
         if not updated:
             raise HTTPException(status_code=400, detail="Failed to update entry")
         return updated
     except ValueError as e:
         raise HTTPException(status_code=403, detail=str(e))
+
+
 
 @router.delete("/entries/{entry_id}", status_code=204)
 async def delete_entry(

@@ -22,35 +22,33 @@ def parse_datetime(value):
 
 
 class InsightsService:
-    
-
 
     @staticmethod
-    def overview(entries: List[dict]):
-        today = datetime.utcnow().date()
+    def overview(entries: list[dict]):
 
-        dates = {
+        #Use local date (matches created_at)
+        today = datetime.now().date()
+
+        # Collect Uniquee entry dates
+        entry_dates = {
             parse_datetime(e["created_at"]).date()
             for e in entries
             if e.get("created_at") and parse_datetime(e["created_at"])
         }
 
-
+        # DAILY STREAK must include today
         streak = 0
-        current = today
-        for d in dates:
-            if d == current:
-                streak += 1
-                current -= timedelta(days=1)
-            else:
-                break
+        current_day = today
 
+        while current_day in entry_dates:
+            streak += 1
+            current_day -= timedelta(days=1)
+
+        # ENTRIES THIS MONTH (unique days)
         this_month = sum(
             1
-            for e in entries
-            if (dt := parse_datetime(e.get("created_at")))
-            and dt.month == today.month
-            and dt.year == today.year
+            for d in entry_dates
+            if d.month == today.month and d.year == today.year
         )
 
         return {
@@ -58,6 +56,8 @@ class InsightsService:
             "day_streak": streak,
             "entries_this_month": this_month
         }
+        
+        
         
         
         

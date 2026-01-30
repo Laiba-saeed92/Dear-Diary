@@ -10,6 +10,7 @@ from app.utils.serialize import serialize_doc
 from bson import ObjectId
 
 
+
 class ConversationService:
 
     @staticmethod

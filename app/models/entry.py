@@ -3,8 +3,9 @@ from typing import Optional, List
 from typing import Generic, List, TypeVar
 from pydantic import BaseModel
 
+
 class DiaryEntry(BaseModel):
-    id: str
+    id: str 
     user_id: str
     title: Optional[str]
     content: str
@@ -16,6 +17,8 @@ class DiaryEntry(BaseModel):
     ##Optional[str] means it may or may not be provided,If the user hasn’t recorded a voice note, it defaults to None
     has_voice: bool = False #A boolean flag indicating whether the diary entry has a voice recording,False by default → no voice note is attached.If a user uploads a voice note, this can be set to True
     transcription: Optional[str] = None #This is the text version of the voice recording (the transcription).If the voice hasn’t been transcribed yet, it will be None.
+
+
 
 class DiaryEntryCreate(BaseModel):
     title: Optional[str]

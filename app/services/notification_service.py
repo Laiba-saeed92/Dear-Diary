@@ -5,6 +5,8 @@ from app.db.database import user_collection, notification_collection
 from app.services.entry_service import diary_service
 from app.utils.gemini import GeminiService
 from app.models.notification import NotificationDB
+from app.services.insights_service  import parse_datetime
+
 
 class NotificationService:
 
@@ -22,16 +24,27 @@ class NotificationService:
             user_id = str(user["_id"])
 
             # Get last 50 entries
-            result = await diary_service.get_user_entries(user_id, limit=50)
+            result = diary_service.get_user_entries(user_id, limit=50)
             entries = result.get("data", [])
 
             # Skip users who wrote today
-            if any(e.get("created_at") and e["created_at"].date() == today for e in entries):
-                continue
+            for e in entries:
+                dt = parse_datetime(e.get("created_at"))
+                if dt:
+                     print(
+                    "ENTRY UTC:", dt,
+                    "ENTRY DATE:", dt.date(),
+                    "TODAY:", today
+            )
+                continue    
 
             last_entry_date = max(
-                (e["created_at"].date() for e in entries if e.get("created_at")),
-                default=None
+            (
+            parse_datetime(e.get("created_at")).date()
+            for e in entries
+            if parse_datetime(e.get("created_at"))
+            ),
+            default=None
             )
             total_entries = len(entries)
             streak = 0
@@ -40,14 +53,17 @@ class NotificationService:
             # AI prompt
             prompt = f"""
 You are a kind journaling assistant.
-Generate 2–3 gentle notifications for a user who hasn't written today.
+Generate AT LEAST 1 and up to 4 gentle notifications.
+You MUST return at least one item.
 
 Context:
 - Total entries: {total_entries}
 - Days since last entry: {days_since_last_entry}
 - Current streak: {streak}
 
-Return JSON ONLY:
+Rules:
+- You MUST return at least one notification
+- Return JSON ONLY
 [
   {{
     "title": "...",
@@ -80,8 +96,8 @@ Return JSON ONLY:
 
         return created_count
 
-    @staticmethod
-    def get_user_notifications(user_id: str, limit: int = 20):
+    @staticmethod   
+    def get_user_notifications(user_id: str, limit: int = 4):
         """
         Fetch the latest notifications for a user.
         Returns a list of NotificationDB models.

@@ -14,6 +14,8 @@ from app.utils.embeddings import EmbeddingService
 from app.utils.text_chunker import chunk_text  
 from app.services.vector_service import VectorService
 import math
+from pymongo import ReturnDocument
+#from app.services.vector_service import normalize_metadata
 
 
 
@@ -77,14 +79,23 @@ class DiaryService:
             await VectorService.add_embeddings(
                 embedding=embedding,
                 text=chunk,
-                metadata={"user_id":  str(user_id), "entry_id": entry_id, "chunk_index": i  }
+                user_id=str(user_id),
+                entry_id=str(entry_id),
+                chunk_index=i 
             )
 
             
         return created_entry
         
         
-        
+    
+    def get_user_entries_raw(self, user_id: ObjectId):
+        """
+        Fetch RAW (non-serialized) entries for insights / analytics
+        """
+        return list(entry_collection.find({
+            "user_id": user_id
+        }))
   
         
         
@@ -161,7 +172,7 @@ class DiaryService:
     
     
     
-    def get_entry(self, entry_id: str) -> Optional[Dict]:
+    async def get_entry(self, entry_id: str) -> Optional[Dict]:
         if not ObjectId.is_valid(entry_id):
          return None
         if settings.USE_MONGODB:
@@ -209,33 +220,56 @@ class DiaryService:
 
 
     
-    def update_entry(self, entry_id: str, entry_data: Dict) -> Optional[Dict]:
+    async def update_entry(self, entry_id: str, entry_data: Dict) -> Optional[Dict]:
         if settings.USE_MONGODB:
             existing = entry_collection.find_one({"_id": ObjectId(entry_id)})
-            print("existing")
             if existing:
-                existing = serialize_doc(existing)
-         
+                 existing = serialize_doc(existing)
         else:
             existing = json_storage.get_entry_by_id(entry_id)
-        
+
         if not existing:
             return None
-        
-        # Check if within 24 hours
+
+    # Check if within 24 hours
         can_modify, error_message = self.can_modify_entry(entry_id)
         if not can_modify:
             raise ValueError(error_message)
-        
-        
-        print(entry_collection)
+
+    # Update entry in DB
         if settings.USE_MONGODB:
-            updated_entry = entry_collection.find_one_and_update({"_id": ObjectId(entry_id)},{"$set": entry_data})
+            updated_entry = entry_collection.find_one_and_update(
+            {"_id": ObjectId(entry_id)},
+            {"$set": entry_data},
+            return_document=ReturnDocument.AFTER
+        )
             updated_entry = serialize_doc(updated_entry)
-            
-            return updated_entry
         else:
-            updated = json_storage.update_entry(entry_id, existing)
+            updated_entry = json_storage.update_entry(entry_id, entry_data)
+
+    
+    # Delete old embeddings for this entry
+        VectorService.delete_embeddings(user_id=str(updated_entry["user_id"]), entry_id=str(entry_id))
+
+    # Chunk content and create new embeddings
+        #content = updated_entry.get("content", "")
+        #chunks = chunk_text(content)
+        
+        for i, chunk in enumerate(chunk_text(updated_entry["content"])):
+            embedding = await EmbeddingService.embed(chunk)
+            if embedding is None:
+                print(f"Failed to embed chunk {i}")
+                continue
+            await VectorService.add_embeddings(
+                 embedding=embedding,
+                 text=chunk,
+                 user_id=str(updated_entry["user_id"]),
+                 entry_id=str(entry_id),
+                 chunk_index=i
+        )
+
+        return updated_entry
+
         
         '''if updated and ("content" in entry_data or "title" in entry_data):
             try:

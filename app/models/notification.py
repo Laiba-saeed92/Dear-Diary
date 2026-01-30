@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal, Optional
 
 class NotificationBase(BaseModel):
-    title: str
+    title: Optional[str]
     message: str
     type: Literal["missing_entry", "streak", "reflection", "encouragement"]
 
@@ -15,7 +15,7 @@ class NotificationCreate(NotificationBase):
 class NotificationDB(NotificationBase):
     id: str
     user_id: str
-    title: str
+    title: Optional[str]
     message: str
     type: Literal["missing_entry", "streak", "reflection", "encouragement"]
     is_read: bool

@@ -28,4 +28,5 @@ conversation_collection= db["conversations"]
 chat_collection= db["chat_messages"]
 vector_collection= db["vectors"]
 notification_collection= db["notifications"]
+summary_collection= db["summary"]
 print(db.list_collection_names()) 
