@@ -2,6 +2,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 from typing import Generic, List, TypeVar
 from pydantic import BaseModel
+from pydantic import BaseModel, Field, validator,Field, field_validator
 
 
 class DiaryEntry(BaseModel):
@@ -22,9 +23,19 @@ class DiaryEntry(BaseModel):
 
 class DiaryEntryCreate(BaseModel):
     title: Optional[str]
-    content: str
-    mood: Optional[str] = None
-    emoji: Optional[str] = None 
+    content: str= Field(..., description="Diary content cannot be empty")
+    mood: Optional[str] = "neutral"
+    emoji: Optional[str] = "😐" 
+    
+    @field_validator("content")
+    def content_length(cls, v, info):
+        stripped = v.strip()
+        if not stripped:
+            raise ValueError("Content cannot be empty or just spaces")
+        if len(stripped) < 30:
+            raise ValueError("Entry is too short. Please write at least 30 characters")
+        return stripped
+    
     
 
 class DiaryEntryUpdate(BaseModel):

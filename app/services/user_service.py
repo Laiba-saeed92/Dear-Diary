@@ -2,6 +2,7 @@
 from typing import Optional, Dict
 from datetime import datetime, timedelta
 import secrets
+from xml.parsers.expat import errors
 from fastapi import HTTPException, status
 from app.services.email_service import email_service
 from app.db.database import user_collection
@@ -12,6 +13,7 @@ import asyncio
 from bson import ObjectId
 from app.utils.serialize import serialize_doc
 from bson.errors import InvalidId
+from app.models.user import UserSignup
 #from app.utils.email_utils import send_account_email
 
 
@@ -171,6 +173,7 @@ class UserService:
     #signup
    
     async def signup(self, user_signup):
+    
         user_data = user_signup.dict()
 
         #Check if user exists (PyMongo in thread)
