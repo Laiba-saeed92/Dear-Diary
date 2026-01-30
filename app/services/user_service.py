@@ -16,13 +16,13 @@ from bson.errors import InvalidId
 
 
 class UserService:
-    # --- Initialize service ---
+    #Initialize service
     def __init__(self, user_collection, email_service):
         self.user_collection = user_collection
         self.email_service = email_service
         # self.background_tasks = BackgroundTasks
 
-    # --- USER FUNCTIONS ---
+    # USER FUNCTIONS
     def get_user_by_id(self, user_id: str) -> Optional[Dict]:
         """Get user by ID, excluding password"""
         user = self.user_collection.find_one({"_id": ObjectId(user_id)})
@@ -218,7 +218,7 @@ class UserService:
         )
 
         #Send email (async email service)
-        await self.email_service.send_verification_code(
+        self.email_service.send_verification_code(
             user_data["email"],
             code
         )
@@ -302,7 +302,7 @@ class UserService:
         if not hasattr(self.email_service, "send_password_reset_code"):
           raise RuntimeError("EmailService.send_password_reset_code not implemented")
 
-        await self.email_service.send_password_reset_code(email, code)
+        self.email_service.send_password_reset_code(email, code)
 
 
 
@@ -398,7 +398,7 @@ class UserService:
         #  Update user document and send OTP email
         if otp_type == "verify_email":
             update_data["signup_code"] = code
-            await self.email_service.send_verification_code(
+            self.email_service.send_verification_code(
                 email,
                 code,
                 
@@ -406,7 +406,7 @@ class UserService:
         elif otp_type == "forgot_password":
             update_data["reset_code"] = code
             update_data["reset_code_used"] = False
-            await self.email_service.send_password_reset_code(
+            self.email_service.send_password_reset_code(
                 email,
                 code,
                
