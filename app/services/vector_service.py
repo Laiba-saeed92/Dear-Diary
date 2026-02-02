@@ -66,10 +66,16 @@ class VectorService:
         """Add embedding to FAISS and MongoDB"""
         if isinstance(embedding[0], list):
             embedding = embedding[0]
+        
+        print(embedding)    
+
 
         vector = np.asarray(embedding, dtype="float32").reshape(1, -1)
         faiss.normalize_L2(vector)
+        print("FAISS DEBUG →","vector shape:", vector.shape,"expected dim:", cls._dimension)
         index = cls.get_index(metadata["user_id"])
+        print("inserting vector into FAISS index for user:", metadata["user_id"])
+        print("index before adding vector, total vectors:", index)
         index.add(vector)
         faiss_id = index.ntotal - 1
         
