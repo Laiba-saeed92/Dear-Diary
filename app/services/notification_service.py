@@ -25,7 +25,7 @@ class NotificationService:
 
             # Get last 50 entries
             result = diary_service.get_user_entries(user_id, limit=50)
-            entries = result.get("data", [])
+            entries = result  #.get("data", [])
 
             # Skip users who wrote today
             for e in entries:

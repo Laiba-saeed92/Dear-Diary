@@ -42,10 +42,11 @@ class InsightsService:
         # ENTRIES THIS MONTH (unique days)
         this_month = sum(
             1
-            for d in entry_dates
-            if d.month == today.month and d.year == today.year
+            for e in entries
+            if parse_datetime(e["created_at"]).month == today.month #Monthly entries 
+            and parse_datetime(e["created_at"]).year == today.year #yearly entries 
+            
         )
-
         return {
             "total_entries": len(entries),
             "entries_this_month": this_month,
