@@ -107,7 +107,7 @@ async def change_password(
         password_change.new_password
     )
     if not success:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Failed to change password")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
 
     return {"message": "Password changed successfully"}
 

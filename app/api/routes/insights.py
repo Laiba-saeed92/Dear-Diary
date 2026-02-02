@@ -22,7 +22,7 @@ async def get_overview(
     user: dict = Depends(get_current_active_user)  # note: dict type
 ):
     entries = diary_service.get_user_entries_raw(
-        ObjectId(user["id"])   # <-- access as dict key
+        user["id"]   # <-- access as dict key
     )
     return InsightsService.overview(entries, user)
 
