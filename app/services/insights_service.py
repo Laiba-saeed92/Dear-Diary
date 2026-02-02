@@ -3,6 +3,8 @@ from datetime import datetime, timedelta
 from typing import List
 import re
 from collections import Counter
+from app.api.routes import user
+from app.api.routes import user
 from app.services.insights_ai_service import InsightsAIService
 from datetime import datetime
 from app.models.insights import Overview, AiSummary, MonthlyReport
@@ -24,7 +26,7 @@ def parse_datetime(value):
 class InsightsService:
 
     @staticmethod
-    def overview(entries: list[dict]):
+    def overview(entries: list[dict],user: dict):
 
         #Use local date (matches created_at)
         today = datetime.now().date()
@@ -36,13 +38,6 @@ class InsightsService:
             if e.get("created_at") and parse_datetime(e["created_at"])
         }
 
-        # DAILY STREAK must include today
-        streak = 0
-        current_day = today
-
-        while current_day in entry_dates:
-            streak += 1
-            current_day -= timedelta(days=1)
 
         # ENTRIES THIS MONTH (unique days)
         this_month = sum(
@@ -53,8 +48,9 @@ class InsightsService:
 
         return {
             "total_entries": len(entries),
-            "day_streak": streak,
-            "entries_this_month": this_month
+            "entries_this_month": this_month,
+            "day_streak": user.get("current_streak", 0),
+           "longest_streak": user.get("longest_streak", 0)
         }
         
         

@@ -24,7 +24,7 @@ async def get_overview(
     entries = diary_service.get_user_entries_raw(
         ObjectId(user["id"])   # <-- access as dict key
     )
-    return InsightsService.overview(entries)
+    return InsightsService.overview(entries, user)
 
 @router.get("/mood-distribution")
 async def get_mood_distribution(
@@ -40,7 +40,7 @@ async def get_mood_distribution(
 async def get_mood_trend(
     user: User = Depends(get_current_active_user)
 ):
-    entries = get_entries(user)
+    entries = get_user_entries_raw(user)
     return InsightsService.mood_trend(entries)
 
 
@@ -48,7 +48,7 @@ async def get_mood_trend(
 async def get_common_themes(
     user: User = Depends(get_current_active_user)
 ):
-    entries = get_entries(user)
+    entries = get_user_entries_raw(user)
     return InsightsService.common_themes(entries)
 
 
@@ -56,7 +56,7 @@ async def get_common_themes(
 async def get_best_writing_time(
     user: User = Depends(get_current_active_user)
 ):
-    entries = get_entries(user)
+    entries = get_user_entries_raw(user)
     return InsightsService.best_writing_time(entries)
 
 
@@ -64,7 +64,7 @@ async def get_best_writing_time(
 async def get_ai_summary(
     user: User = Depends(get_current_active_user)
 ):
-    entries = get_entries(user)
+    entries = get_user_entries_raw(user)
 
     # signals for AI
     overview = InsightsService.overview(entries)

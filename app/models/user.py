@@ -11,6 +11,9 @@ class User(BaseModel): #for user router responses
     email: str
     password: str
     created_at: datetime
+    current_streak: int = 0
+    longest_streak: int = 0
+    last_entry_date: Optional[datetime] = None
     is_active: bool = True
     is_deleted: bool = False
     email_verified: bool = False

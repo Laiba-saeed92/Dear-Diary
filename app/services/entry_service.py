@@ -2,9 +2,10 @@ from typing import List, Dict, Optional
 from datetime import datetime, timedelta
 import uuid
 from app.core.config import settings
+from app.models import entry
 from app.utils.serialize import serialize_doc , deserialize_doc
 #from app.services.assistant_service import assistant_service
-from app.db.database import entry_collection
+from app.db.database import entry_collection, user_collection
 from app.db.json_storage import json_storage
 from bson import ObjectId
 from datetime import datetime, timedelta, timezone
@@ -15,6 +16,7 @@ from app.utils.text_chunker import chunk_text
 from app.services.vector_service import VectorService
 import math
 from pymongo import ReturnDocument
+from app.services.streak_service import update_user_streak
 #from app.services.vector_service import normalize_metadata
 
 
@@ -58,18 +60,38 @@ class DiaryService:
         
         if settings.USE_MONGODB:
             # Convert id -> _id before inserting
-        #   entry_to_insert = deserialize_doc(entry)
+            #entry_to_insert = deserialize_doc(entry)
 
-#Insert into MongoDB
+            #Insert into MongoDB
           result = entry_collection.insert_one(entry)
           entry_id = str(result.inserted_id)  # <-- this is just the ID string
 
-# Serialize for returning (optional)
+            #Serialize for returning (optional)
           created_entry = serialize_doc(entry_collection.find_one({"_id": result.inserted_id}))
+        
+          
+          
+          # STREAK UPDATE START 
+
+          user = user_collection.find_one({"_id": ObjectId(user_id)})
+
+          updated_user = update_user_streak(user)
+
+          user_collection.update_one(
+            {"_id": ObjectId(user_id)},
+            {"$set": {
+                "current_streak": updated_user["current_streak"],
+                "longest_streak": updated_user["longest_streak"],
+                "last_entry_date": updated_user["last_entry_date"]
+            }}
+        )
+
+        #  STREAK UPDATE END
+
         else:
           created_entry = json_storage.create_entry(entry)
-        print(" Entry content length:", len(entry["content"] or ""))
-          
+
+        print("Entry content length:", len(entry["content"] or ""))
         # Chunk content and embed
         chunks = chunk_text(entry["content"])
         for i, chunk in enumerate(chunks):

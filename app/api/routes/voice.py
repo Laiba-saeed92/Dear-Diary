@@ -1,15 +1,18 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, status
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from typing import List
 from app.api.deps import get_current_active_user
 from app.models.user import User
 import os
 from google import genai
 from google.genai import types
-#import re
 from app.core.config import settings
+
 
 router = APIRouter()
 client = genai.Client(api_key=settings.GEMINI_API_KEY)
+
+
+#MAX_DURATION_SECONDS = 2 * 60  # 2 minutes
 
 @router.post("/voice/transcribe")
 async def transcribe_voice(audio: UploadFile = File(...)):

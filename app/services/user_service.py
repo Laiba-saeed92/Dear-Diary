@@ -270,7 +270,7 @@ class UserService:
     #Login
     def login(self, email: str, password: str): 
         """Login endpoint logic"""
-        user = self.user_collection.find_one({"email": email})
+        user = self.user_collection.find_one({"email": email,"is_deleted": False})
         
         if not user:
             raise HTTPException(status_code=401, detail="Invalid credentials")
