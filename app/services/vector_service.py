@@ -6,6 +6,17 @@ from app.utils.embeddings import EmbeddingService
 from app.core.config import settings
 from app.db.json_storage import json_storage
 
+
+
+# app/services/vector_service.py
+
+def normalize_metadata(user_id: str, entry_id: str, chunk_index: int) -> dict:
+    return {
+        "user_id": str(user_id),
+        "entry_id": str(entry_id),
+        "chunk_index": chunk_index
+    }
+
 class VectorService:
     _indices: dict[str, faiss.IndexFlatIP] = {}
     _dimension = 3072  # Gemini embedding size
@@ -49,7 +60,9 @@ class VectorService:
         
 
     @classmethod
-    async def add_embeddings(cls, *, embedding: list[float], text: str, metadata: dict):
+    async def add_embeddings(cls,*,embedding: list[float], text: str, user_id: str, entry_id: str,chunk_index: int):
+        
+        metadata = normalize_metadata(user_id, entry_id, chunk_index)
         """Add embedding to FAISS and MongoDB"""
         if isinstance(embedding[0], list):
             embedding = embedding[0]
@@ -66,10 +79,11 @@ class VectorService:
         index.add(vector)
         faiss_id = index.ntotal - 1
         
-        if isinstance(embedding, np.ndarray):
-            embedding_to_save = embedding.flatten().tolist()
-        else:
-            embedding_to_save = list(embedding)
+        embedding_to_save = (
+            embedding.flatten().tolist()
+            if isinstance(embedding, np.ndarray)
+            else list(embedding)
+        )
 
         doc = {**metadata, "text": text, "faiss_id": faiss_id, "embedding": embedding_to_save}
 
@@ -79,9 +93,20 @@ class VectorService:
         else:
             json_storage.create_vector(doc)
 
-        print("Inserting vector for user :", faiss_id, text[:60])
+        print("Inserting vector for user :", metadata, text[:60])
         
         
+        
+    @classmethod
+    def delete_embeddings(cls, entry_id: str, user_id: str):
+        """
+        Delete all vectors related to a specific entry.
+        """
+        result = vector_collection.delete_many({"entry_id": str(entry_id)})
+        print(f"Deleted {result.deleted_count} embeddings for entry {entry_id}")
+        cls._indices.pop(str(user_id), None)
+        
+    
 
     @classmethod
     async def similarity_search(cls, *, user_id: str, query: str, top_k: int = 5, filters: dict | None = None) -> list[str]:

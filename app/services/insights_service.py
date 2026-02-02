@@ -3,6 +3,8 @@ from datetime import datetime, timedelta
 from typing import List
 import re
 from collections import Counter
+from app.api.routes import user
+from app.api.routes import user
 from app.services.insights_ai_service import InsightsAIService
 from datetime import datetime
 from app.models.insights import Overview, AiSummary, MonthlyReport
@@ -22,42 +24,36 @@ def parse_datetime(value):
 
 
 class InsightsService:
-    
-
 
     @staticmethod
-    def overview(entries: List[dict]):
-        today = datetime.utcnow().date()
+    def overview(entries: list[dict],user: dict):
 
-        dates = {
+        #Use local date (matches created_at)
+        today = datetime.now().date()
+
+        # Collect Uniquee entry dates
+        entry_dates = {
             parse_datetime(e["created_at"]).date()
             for e in entries
             if e.get("created_at") and parse_datetime(e["created_at"])
         }
 
 
-        streak = 0
-        current = today
-        for d in dates:
-            if d == current:
-                streak += 1
-                current -= timedelta(days=1)
-            else:
-                break
-
+        # ENTRIES THIS MONTH (unique days)
         this_month = sum(
             1
-            for e in entries
-            if (dt := parse_datetime(e.get("created_at")))
-            and dt.month == today.month
-            and dt.year == today.year
+            for d in entry_dates
+            if d.month == today.month and d.year == today.year
         )
 
         return {
             "total_entries": len(entries),
-            "day_streak": streak,
-            "entries_this_month": this_month
+            "entries_this_month": this_month,
+            "day_streak": user.get("current_streak", 0),
+           "longest_streak": user.get("longest_streak", 0)
         }
+        
+        
         
         
         

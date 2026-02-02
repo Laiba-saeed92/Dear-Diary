@@ -2,6 +2,7 @@
 from typing import Optional, Dict
 from datetime import datetime, timedelta
 import secrets
+from xml.parsers.expat import errors
 from fastapi import HTTPException, status
 from app.services.email_service import email_service
 from app.db.database import user_collection
@@ -12,17 +13,18 @@ import asyncio
 from bson import ObjectId
 from app.utils.serialize import serialize_doc
 from bson.errors import InvalidId
+from app.models.user import UserSignup
 #from app.utils.email_utils import send_account_email
 
 
 class UserService:
-    # --- Initialize service ---
+    #Initialize service
     def __init__(self, user_collection, email_service):
         self.user_collection = user_collection
         self.email_service = email_service
         # self.background_tasks = BackgroundTasks
 
-    # --- USER FUNCTIONS ---
+    # USER FUNCTIONS
     def get_user_by_id(self, user_id: str) -> Optional[Dict]:
         """Get user by ID, excluding password"""
         user = self.user_collection.find_one({"_id": ObjectId(user_id)})
@@ -171,6 +173,7 @@ class UserService:
     #signup
    
     async def signup(self, user_signup):
+    
         user_data = user_signup.dict()
 
         #Check if user exists (PyMongo in thread)
@@ -218,7 +221,7 @@ class UserService:
         )
 
         #Send email (async email service)
-        await self.email_service.send_verification_code(
+        self.email_service.send_verification_code(
             user_data["email"],
             code
         )
@@ -267,7 +270,7 @@ class UserService:
     #Login
     def login(self, email: str, password: str): 
         """Login endpoint logic"""
-        user = self.user_collection.find_one({"email": email})
+        user = self.user_collection.find_one({"email": email,"is_deleted": False})
         
         if not user:
             raise HTTPException(status_code=401, detail="Invalid credentials")
@@ -302,7 +305,7 @@ class UserService:
         if not hasattr(self.email_service, "send_password_reset_code"):
           raise RuntimeError("EmailService.send_password_reset_code not implemented")
 
-        await self.email_service.send_password_reset_code(email, code)
+        self.email_service.send_password_reset_code(email, code)
 
 
 
@@ -398,7 +401,7 @@ class UserService:
         #  Update user document and send OTP email
         if otp_type == "verify_email":
             update_data["signup_code"] = code
-            await self.email_service.send_verification_code(
+            self.email_service.send_verification_code(
                 email,
                 code,
                 
@@ -406,7 +409,7 @@ class UserService:
         elif otp_type == "forgot_password":
             update_data["reset_code"] = code
             update_data["reset_code_used"] = False
-            await self.email_service.send_password_reset_code(
+            self.email_service.send_password_reset_code(
                 email,
                 code,
                

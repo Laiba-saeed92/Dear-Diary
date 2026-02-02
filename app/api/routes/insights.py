@@ -3,21 +3,28 @@ from app.services.insights_service import InsightsService
 from app.api.deps import get_current_active_user
 from app.models.user import User
 from app.services.entry_service import diary_service
+from bson import ObjectId
+from app.db.database import entry_collection
 
 router = APIRouter(prefix="/insights", tags=["Insights"])
 
 
-def get_entries(user: User):
-    return diary_service.get_user_entries(user["id"])
+def get_user_entries_raw(self, user_id: ObjectId):
+    return list(entry_collection.find({
+        "user_id": user_id
+    }))
 
+
+from bson import ObjectId
 
 @router.get("/overview")
 async def get_overview(
-    user: User = Depends(get_current_active_user)
+    user: dict = Depends(get_current_active_user)  # note: dict type
 ):
-    entries = get_entries(user)
-    return InsightsService.overview(entries)
-
+    entries = diary_service.get_user_entries_raw(
+        ObjectId(user["id"])   # <-- access as dict key
+    )
+    return InsightsService.overview(entries, user)
 
 @router.get("/mood-distribution")
 async def get_mood_distribution(
@@ -25,7 +32,7 @@ async def get_mood_distribution(
     page_size: int = Query(4, le=10),
     user: User = Depends(get_current_active_user)
 ):
-    entries = get_entries(user)
+    entries = get_user_entries_raw(user)
     return InsightsService.mood_distribution(entries, page, page_size)
 
 
@@ -33,7 +40,7 @@ async def get_mood_distribution(
 async def get_mood_trend(
     user: User = Depends(get_current_active_user)
 ):
-    entries = get_entries(user)
+    entries = get_user_entries_raw(user)
     return InsightsService.mood_trend(entries)
 
 
@@ -41,7 +48,7 @@ async def get_mood_trend(
 async def get_common_themes(
     user: User = Depends(get_current_active_user)
 ):
-    entries = get_entries(user)
+    entries = get_user_entries_raw(user)
     return InsightsService.common_themes(entries)
 
 
@@ -49,7 +56,7 @@ async def get_common_themes(
 async def get_best_writing_time(
     user: User = Depends(get_current_active_user)
 ):
-    entries = get_entries(user)
+    entries = get_user_entries_raw(user)
     return InsightsService.best_writing_time(entries)
 
 
@@ -57,7 +64,7 @@ async def get_best_writing_time(
 async def get_ai_summary(
     user: User = Depends(get_current_active_user)
 ):
-    entries = get_entries(user)
+    entries = get_user_entries_raw(user)
 
     # signals for AI
     overview = InsightsService.overview(entries)

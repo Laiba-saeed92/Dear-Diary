@@ -30,8 +30,7 @@ async def get_current_user_route(
 
 @router.get("/", response_model=List[User])
 async def get_all_users(
-    service: UserService = Depends(get_user_service),
-    current_user: User = Depends(get_current_user)
+    service: UserService = Depends(get_user_service),  current_user: User = Depends(get_current_user)
 ):
     """
     Get all users; requires active logged-in user

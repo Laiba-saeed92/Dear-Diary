@@ -9,7 +9,7 @@ from app.core.config import settings
 class EmailService:
     """ Handles all outgoing emails
     """
-    async def send_verification_code(self, email: str, code: str) -> None:
+    def send_verification_code(self, email: str, code: str) -> None:
         """
         Sends an email verification code to the user
         """
@@ -46,7 +46,7 @@ Dear Diary Team
         except Exception as e:
             # Log this in real apps
             raise RuntimeError("Failed to send verification email") from e
-    async def send_password_reset_code(self, email: str, code: str) -> None:
+    def send_password_reset_code(self, email: str, code: str) -> None:
         """
         Used for: Forgot password 
         """
