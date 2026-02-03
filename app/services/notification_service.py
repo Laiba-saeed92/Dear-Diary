@@ -52,9 +52,16 @@ class NotificationService:
 
             # AI prompt
             prompt = f"""
-You are a kind journaling assistant.
-Generate AT LEAST 1 and up to 4 gentle notifications.
-You MUST return at least one item.
+You are a kind, emotionally intelligent journaling assistant.
+
+Your task is to generate gentle, supportive notifications for a journaling app.
+
+IMPORTANT:
+- Generate a RANDOM number of notifications between 1 and 4 (inclusive)
+- Each notification should feel DIFFERENT in tone, phrasing, and focus
+- Avoid repeating ideas, sentence structures, or wording across notifications
+- Do NOT mention streak numbers directly unless it feels natural
+- Notifications should feel human, warm, and slightly varied each time
 
 Context:
 - Total entries: {total_entries}

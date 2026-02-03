@@ -4,6 +4,7 @@ from pydantic import BaseModel
 from datetime import datetime
 from typing import Optional, List ,Dict
 from datetime import datetime
+from pydantic import BaseModel, field_validator
 
 class ChatResponse(BaseModel):
     id: str 
@@ -33,6 +34,13 @@ class RenameConversationRequest(BaseModel): #To rename the title if we want
 class  ChatCreateRequest(BaseModel):
     content: str
     conversation_id: Optional[str] = None
+    
+    @field_validator("content")
+    @classmethod
+    def content_must_not_be_empty(cls, v: str):
+        if not v or not v.strip():
+            raise ValueError("content  must contain at least 1 character")
+        return v.strip()
     
 #Chat models
 

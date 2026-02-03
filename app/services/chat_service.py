@@ -18,7 +18,6 @@ from app.services.summary_service import generate_conversation_summary
 
 
 
-
 class ChatService:
 
     @staticmethod
@@ -29,15 +28,33 @@ class ChatService:
         recent_limit: int = 10,
         summary_threshold: int = 20
     ) -> dict:
+        if not message or len(message.strip()) < 1:
+            raise HTTPException(
+                status_code=400,
+                detail="Message must contain at least 1 character"
+        )
         """
         Handles inserting a user chat, maintaining incremental summary, and generating AI response.
         """
 
         # Create new conversation if needed
         if not conversation_id:
-            title = message[:50]
+            # Now we will generate title using AI instead of slicing
+            prompt = f"""
+            You are a helpful AI assistant. Generate a short, descriptive **title** for this conversation.
+            Make it 3-6 words max, summarizing the topic clearly.
+            
+            First user message:
+            {message}
+            """
+            # Call Gemini AI
+            title = await GeminiService.generate_response([{"role": "user", "content": prompt}
+            ])
+            title = title.strip()  # remove extra spaces/quotes
+
+            # Create conversation with AI-generated title
             conversation_id = await ConversationService.create(user_id, title)
-            print(f"[DEBUG] Created new conversation: {conversation_id}")
+            print(f"[DEBUG] Created new conversation: {conversation_id} with title: {title}")
         else:
             try:
                 ObjectId(conversation_id)
