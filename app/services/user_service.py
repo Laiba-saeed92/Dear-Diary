@@ -1,4 +1,5 @@
 # app/services/user_service.py
+import email
 from typing import Optional, Dict
 from datetime import datetime, timedelta
 import secrets
@@ -168,6 +169,11 @@ class UserService:
     
     
     
+    
+    def normalize_email(self, email: str) -> str:
+        return email.strip().lower()
+    
+    
 
     # AUTH FUNCTIONS
     #signup
@@ -175,11 +181,12 @@ class UserService:
     async def signup(self, user_signup):
     
         user_data = user_signup.dict()
+        email = self.normalize_email(user_data["email"])
 
         #Check if user exists (PyMongo in thread)
         existing = await asyncio.to_thread(
             self.user_collection.find_one,
-            {"email": user_data["email"]}
+            {"email": email}
         )
 
         if existing:
@@ -196,7 +203,7 @@ class UserService:
         code = str(secrets.randbelow(9000) + 1000)
 
         user = {
-            "email": user_data["email"],
+            "email": email,
             "password": hashed_password.decode("utf-8"),
             "first_name": user_data["first_name"],
             "last_name": user_data["last_name"],
@@ -222,7 +229,7 @@ class UserService:
 
         #Send email (async email service)
         self.email_service.send_verification_code(
-            user_data["email"],
+            email,
             code
         )
 
@@ -270,6 +277,7 @@ class UserService:
     #Login
     def login(self, email: str, password: str): 
         """Login endpoint logic"""
+        email = self.normalize_email(email)
         user = self.user_collection.find_one({"email": email,"is_deleted": False})
         
         if not user:

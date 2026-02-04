@@ -18,8 +18,9 @@ class NotificationDB(NotificationBase):
     title: Optional[str]
     message: str
     type: Literal["missing_entry", "streak", "reflection", "encouragement"]
-    is_read: bool
+    is_read: bool= False
     created_at: datetime
 
     class Config:
         orm_mode = True
+        
