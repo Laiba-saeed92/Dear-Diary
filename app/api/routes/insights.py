@@ -36,7 +36,7 @@ async def get_mood_distribution(
     entries = get_user_entries_raw(user["id"])
     return InsightsService.mood_distribution(entries, page, page_size)
 
-
+#
 @router.get("/mood-trend")
 async def get_mood_trend(
     user: dict = Depends(get_current_active_user)
