@@ -9,7 +9,7 @@ from app.db.database import entry_collection
 router = APIRouter(prefix="/insights", tags=["Insights"])
 
 
-def get_user_entries_raw(self, user_id: ObjectId):
+def get_user_entries_raw(user_id: ObjectId):
     return list(entry_collection.find({
         "user_id": user_id
     }))
@@ -21,7 +21,7 @@ from bson import ObjectId
 async def get_overview(
     user: dict = Depends(get_current_active_user)  # note: dict type
 ):
-    entries = diary_service.get_user_entries_raw(
+    entries = get_user_entries_raw(
         user["id"]   # <-- access as dict key
     )
     return InsightsService.overview(entries, user)
@@ -30,44 +30,45 @@ async def get_overview(
 async def get_mood_distribution(
     page: int = Query(1, ge=1),
     page_size: int = Query(4, le=10),
-    user: User = Depends(get_current_active_user)
+    user: dict = Depends(get_current_active_user)
 ):
-    entries = get_user_entries_raw(user)
+    print("User in mood distribution:", user)
+    entries = get_user_entries_raw(user["id"])
     return InsightsService.mood_distribution(entries, page, page_size)
 
 
 @router.get("/mood-trend")
 async def get_mood_trend(
-    user: User = Depends(get_current_active_user)
+    user: dict = Depends(get_current_active_user)
 ):
-    entries = get_user_entries_raw(user)
+    entries = get_user_entries_raw(user["id"])
     return InsightsService.mood_trend(entries)
 
 
 @router.get("/common-themes")
 async def get_common_themes(
-    user: User = Depends(get_current_active_user)
+    user: dict = Depends(get_current_active_user)
 ):
-    entries = get_user_entries_raw(user)
+    entries = get_user_entries_raw(user["id"])
     return InsightsService.common_themes(entries)
 
 
 @router.get("/best-writing-time")
 async def get_best_writing_time(
-    user: User = Depends(get_current_active_user)
+    user: dict = Depends(get_current_active_user)
 ):
-    entries = get_user_entries_raw(user)
+    entries = get_user_entries_raw(user["id"])
     return InsightsService.best_writing_time(entries)
 
 
 @router.get("/ai-summary")
 async def get_ai_summary(
-    user: User = Depends(get_current_active_user)
+    user: dict = Depends(get_current_active_user)
 ):
-    entries = get_user_entries_raw(user)
+    entries = get_user_entries_raw(user["id"])
 
     # signals for AI
-    overview = InsightsService.overview(entries)
+    overview = InsightsService.overview(entries, user)
     common_themes = InsightsService.common_themes(entries)
     best_time = InsightsService.best_writing_time(entries)
 
