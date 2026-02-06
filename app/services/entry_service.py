@@ -196,12 +196,15 @@ class DiaryService:
     
     
     async def get_entry(self, entry_id: str) -> Optional[Dict]:
+        print("Fetching entry with ID:", entry_id)
         if not ObjectId.is_valid(entry_id):
          return None
         if settings.USE_MONGODB:
             entry = entry_collection.find_one({"_id":ObjectId( entry_id)})
+            print("Fetched entry from DB:", entry)
             if entry:
                 entry = serialize_doc(entry)
+                print("Fetched entry:", entry)
                 return entry
             else:
                 return None

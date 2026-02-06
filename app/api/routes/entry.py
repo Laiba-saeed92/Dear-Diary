@@ -75,7 +75,8 @@ async def get_entry(
     """
     Get a specific diary entry by ID
     """
-    entry =diary_service.get_entry(entry_id)
+    entry = await diary_service.get_entry(entry_id)
+    print(entry)
     if not entry or entry.get("user_id") != current_user["id"]:
         raise HTTPException(status_code=404, detail="Entry not found")
     return entry
