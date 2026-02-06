@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Body
 from typing import List
-from app.models.conversation import ConversationResponse
+from app.models.conversation import ConversationResponse, RenameConversationRequest
 from app.services.conversation_service import ConversationService
 from app.api.deps  import get_current_user
 
@@ -26,8 +26,9 @@ async def get_conversation(conversation_id: str, user=Depends(get_current_user))
 
 # UPDATE conversation title
 @router.put("/{conversation_id}", response_model=ConversationResponse)
-async def update_conversation(conversation_id: str, title: str, user=Depends(get_current_user)):
-    updated = await ConversationService.update_title(conversation_id, title, user["id"])
+async def update_conversation(conversation_id: str, update_data: RenameConversationRequest, user=Depends(get_current_user)):
+    print("title in update_conversation:", update_data.title)
+    updated = await ConversationService.update_title(conversation_id, update_data.title, user["id"])
     if not updated:
         raise HTTPException(status_code=404, detail="Conversation not found or not authorized")
     return ConversationService.to_response(updated)
