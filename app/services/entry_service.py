@@ -128,7 +128,7 @@ class DiaryService:
         mood: Optional[str] = None,
         emoji: Optional[str] = None,
         search: Optional[str] = None
-    ) -> List[Dict]:
+    ):
         """
         Get paginated diary entries for a user.
         Filters: date_from, date_to, mood, emoji
@@ -182,14 +182,14 @@ class DiaryService:
 
         total = entry_collection.count_documents(query)
 
-        # return {
-        #  "page": page,
-        #  "limit": limit,
-        #  "total": total,
-        #  "totalPages": math.ceil(total / limit),
-        #  "data": [serialize_doc(entry) for entry in cursor]
-        #  }
-        return [serialize_doc(entry) for entry in cursor]
+        return {
+         "page": page,
+         "limit": limit,
+         "total": total,
+         "totalPages": math.ceil(total / limit),
+         "data": [serialize_doc(entry) for entry in cursor]
+         }
+        # return [serialize_doc(entry) for entry in cursor]
     
     
     

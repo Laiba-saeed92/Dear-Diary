@@ -36,7 +36,7 @@ async def create_entry(
 
         
 
-@router.get("/entries", response_model=List[DiaryEntryResponse])
+@router.get("/entries", response_model=PaginatedResponse)
 async def get_entries(
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=50),
