@@ -12,8 +12,8 @@ class DiaryEntry(BaseModel):
     content: str
     date: str
     timestamp: str
-    mood: Optional[str] = None
-    emoji: Optional[str] = None 
+    mood: str
+    emoji: str  
     voice_file_path: Optional[str] = None #This is the file path (location) of the voice recording for a diary entry.
     ##Optional[str] means it may or may not be provided,If the user hasn’t recorded a voice note, it defaults to None
     has_voice: bool = False #A boolean flag indicating whether the diary entry has a voice recording,False by default → no voice note is attached.If a user uploads a voice note, this can be set to True
@@ -24,8 +24,8 @@ class DiaryEntry(BaseModel):
 class DiaryEntryCreate(BaseModel):
     title: Optional[str]
     content: str= Field(..., description="Diary content cannot be empty")
-    mood: Optional[str] = "neutral"
-    emoji: Optional[str] = "😐" 
+    mood: str= Field(..., description="Mood cannot be empty")
+    emoji: str= Field(..., description="Emoji cannot be empty")
     
     @field_validator("content")
     def content_length(cls, v, info):
@@ -55,8 +55,8 @@ class DiaryEntryResponse(BaseModel):
     content: str
     created_at: str
     updated_at: str
-    mood: Optional[str] = None
-    emoji: Optional[str] = None 
+    mood: str
+    emoji: str
     voice_file_path: Optional[str] = None
     transcription: Optional[str] = None
     has_voice: bool = False

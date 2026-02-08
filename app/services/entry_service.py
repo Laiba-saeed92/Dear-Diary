@@ -5,7 +5,7 @@ from app.core.config import settings
 from app.models import entry
 from app.utils.serialize import serialize_doc , deserialize_doc
 #from app.services.assistant_service import assistant_service
-from app.db.database import entry_collection, user_collection
+from app.db.database import entry_collection, user_collection, entry_collection
 from app.db.json_storage import json_storage
 from bson import ObjectId
 from datetime import datetime, timedelta, timezone
@@ -38,11 +38,28 @@ class DiaryService:
         except Exception as e:
             print("Error in _is_within_24_hours:", e)
             return False
+    
+    @staticmethod
+    def get_total_entries(user_id: str) -> int:
+        return entry_collection.count_documents({
+            "user_id": user_id
+        })
 
+    @staticmethod
+    def get_total_entries_this_month(user_id: str) -> int:
+        now = datetime.utcnow()
+        start_month = datetime(now.year, now.month, 1).isoformat() + "Z"
+
+        return entry_collection.count_documents({
+            "user_id": user_id,
+            "created_at": {"$gte": start_month}
+        })
     
     async def create_entry(self, user_id: str, entry_data: Dict) -> Dict:
         #entry_id = f"entry_{uuid.uuid4().hex[:8]}"   #takes the first 8 characters of that hex string
-        now = datetime.utcnow().isoformat() + "Z"                            #gets the current UTC date and time.
+        now = datetime.utcnow().isoformat() + "Z"       
+        if not entry_data["mood"] or not entry_data["emoji"]:
+            raise HTTPException(status_code=400, detail="Mood and Emoji are required")#gets the current UTC date and time.
         
         entry = {
             

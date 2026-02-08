@@ -249,7 +249,7 @@ class UserService:
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
         
-        OTP_VALIDITY_SECONDS = 60  # 60 seconds OTP validity
+        OTP_VALIDITY_SECONDS = 5*60  # 60 seconds OTP validity
 
     # Check if OTP expired
         otp_sent_at = user.get("otp_last_sent_at")
@@ -322,7 +322,7 @@ class UserService:
         if not user:
             raise HTTPException(404, "User not found")
 
-        OTP_VALIDITY_SECONDS = 60
+        OTP_VALIDITY_SECONDS = 5*60
 
         otp_sent_at = user.get("otp_last_sent_at")
         if not otp_sent_at or (datetime.utcnow() - otp_sent_at).total_seconds() > OTP_VALIDITY_SECONDS:
@@ -374,7 +374,7 @@ class UserService:
 #verify otp
     async def resend_otp(self, email: str, otp_type: str):
     
-        OTP_VALIDITY_SECONDS = 60    # OTP expires after 60 seconds
+        OTP_VALIDITY_SECONDS = 5*60    # OTP expires after 60 seconds
         RESEND_COOLDOWN_SECONDS = 60  # Minimum time before resending OTP
 
         #Find user

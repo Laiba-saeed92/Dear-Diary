@@ -3,11 +3,14 @@ from datetime import datetime, timedelta
 from typing import List
 import re
 from collections import Counter
-from app.api.routes import user
+from unittest import result
 from app.api.routes import user
 from app.services.insights_ai_service import InsightsAIService
 from datetime import datetime
 from app.models.insights import Overview, AiSummary, MonthlyReport
+from app.services.entry_service import DiaryService
+from bson import ObjectId
+from app.db.database import entry_collection
 
 def parse_datetime(value):
         """
@@ -26,76 +29,100 @@ def parse_datetime(value):
 class InsightsService:
 
     @staticmethod
-    def overview(entries: list[dict],user: dict):
+    def overview(user: dict):
 
-        #Use local date (matches created_at)
-        today = datetime.now().date()
-
-        # Collect Uniquee entry dates
-        entry_dates = {
-            parse_datetime(e["created_at"]).date()
-            for e in entries
-            if e.get("created_at") and parse_datetime(e["created_at"])
-        }
-
-
-        # ENTRIES THIS MONTH (unique days)
-        this_month = sum(
-            1
-            for e in entries
-            if parse_datetime(e["created_at"]).month == today.month #Monthly entries 
-            and parse_datetime(e["created_at"]).year == today.year #yearly entries 
-            
-        )
+        
+        total_entries = DiaryService.get_total_entries(user["id"])
+        entries_this_month = DiaryService.get_total_entries_this_month(user["id"])
         return {
-            "total_entries": len(entries),
-            "entries_this_month": this_month,
+            "total_entries": total_entries,
+            "entries_this_month": entries_this_month,
             "day_streak": user.get("current_streak", 0),
            "longest_streak": user.get("longest_streak", 0)
         }
         
         
-        
-        
-        
+
+
+
     @staticmethod
-    def mood_distribution(entries, page, page_size):
-        counter = Counter(
-            (e.get("mood"), e.get("emoji")) for e in entries if e.get("mood")
-        )
+    def mood_distribution(user_id: str):
+        pipeline = [
+    # Count each mood + emoji
+        {
+        "$group": {
+            "_id": {"mood": "$mood", "emoji": "$emoji"},
+            "count": {"$sum": 1}
+        }
+        },
+    # Sort so top emoji comes first
+        {"$sort": {"count": -1}},
+    # Group again by mood, pick first emoji (highest count)
+        {
+        "$group": {
+            "_id": "$_id.mood",
+            "topEmoji": {"$first": "$_id.emoji"},
+            "moodCount": {"$sum": "$count"}
+        }
+        }
+        ]
+        result = list(entry_collection.aggregate(pipeline))
 
-        total = sum(counter.values()) or 1
+#total = sum(r["moodCount"] for r in result) or 1
+#items = [
+#  {
+#        "mood": r["_id"],
+#        "emoji": r["topEmoji"],
+#        "percentage": round((r["moodCount"] / total) * 100)
+#    }
+#    for r in result
+#]
+#return items
 
+# Sort moods by count descending (just in case)
+        result.sort(key=lambda x: x["moodCount"], reverse=True)
+
+# Total count
+        total = sum(r["moodCount"] for r in result) or 1
+
+# Convert to percentage items
         items = [
-            {
-                "mood": mood,
-                "emoji": emoji,
-                "percentage": round((count / total) * 100)
-            }
-            for (mood, emoji), count in counter.items()
+         {
+        "mood": r["_id"],
+        "emoji": r["topEmoji"],
+        "count": r["moodCount"],
+        "percentage": round((r["moodCount"] / total) * 100)
+        }
+        for r in result
         ]
 
-        start = (page - 1) * page_size
-        end = start + page_size
+# Take top 5
+        top_items = items[:3]
 
-        return {
-            "items": items[start:end],
-            "page": page,
-            "page_size": page_size,
-            "total_moods": len(items)
-        }
+# Combine rest as "others"
+        others = items[3:]
+
+        if others:
+            others_count = sum(o["count"] for o in others)
+            others_percentage = round((others_count / total) * 100)
+
+            top_items.append({
+                "mood": "others",
+                "emoji": "👀",
+                "count": others_count,
+                "percentage": others_percentage
+        })
+
+        return {"items": top_items}
+
+
+        
+        
+    
         
     
     @staticmethod
     def mood_trend(entries):
-        last_7_days = datetime.utcnow() - timedelta(days=7)
-
-        recent = [
-            e
-            for e in entries
-            if (dt := parse_datetime(e.get("created_at")))
-            and dt.replace(tzinfo=None) >= last_7_days
-        ]
     
         mood_scores = {
             "Happy": 3,
@@ -105,7 +132,7 @@ class InsightsService:
             "Sad": -2
         }
 
-        score = sum(mood_scores.get(e.get("mood"), 0) for e in recent)
+        score = sum(mood_scores.get(e.get("mood"), 0) for e in entries)
 
         if score > 0:
             return {
@@ -122,6 +149,8 @@ class InsightsService:
                 "trend": "Stable",
                 "message": "Your mood has been stable over the past week."
             }
+            
+            
     @staticmethod
     def common_themes(entries):
         if not entries:
@@ -174,7 +203,7 @@ class InsightsService:
             message = f"You frequently write about {', '.join(theme_names)}."
 
         return {
-            "themes": theme_names,
+           # "themes": theme_names,
             "message": message
         }
     
