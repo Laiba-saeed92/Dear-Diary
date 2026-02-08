@@ -31,3 +31,44 @@ class GeminiService:
             return data if isinstance(data, list) else []
         except json.JSONDecodeError:
             return []
+        
+
+
+    @staticmethod
+    async def refine_query_with_history(
+        *,
+        query: str,
+        recent_history: list
+    ) -> str:
+        """
+        Refine a query using recent chat history.
+        This is ONLY called when recent history exists.
+        """
+
+        history_text = "\n".join(
+            f"{m['role']}: {m['content']}"
+            for m in recent_history
+        )
+
+        prompt = f"""
+You help retrieve relevant diary entries.
+
+User query:
+"{query}"
+
+Recent conversation history:
+{history_text}
+
+Instructions:
+- Decide whether the history is required to understand the query.
+- If required, rewrite the query using the minimum necessary context.
+- If not required, return the original query unchanged.
+- Return ONLY the final query text.
+"""
+
+        refined_query = await GeminiService.generate_response([
+            {"role": "user", "content": prompt}
+        ])
+
+        return refined_query.strip()
+

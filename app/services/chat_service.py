@@ -110,7 +110,7 @@ class ChatService:
 
             if existing_summary_doc is None:
                 print("[DEBUG] Generating new summary...")
-                history_summary = generate_conversation_summary(None, history_serialized)
+                history_summary = await generate_conversation_summary(None, history_serialized)
                 print(f"[DEBUG] Generated summary: {history_summary}")
                 if history_summary is None:
                     raise HTTPException(status_code=500, detail="Summary generation failed")
@@ -133,7 +133,7 @@ class ChatService:
                 else:
                     # Generate incremental summary for new messages
                     summary = existing_summary_doc["summary"]
-                    history_summary = generate_conversation_summary(
+                    history_summary = await generate_conversation_summary(
                         summary,
                         history_serialized[existing_summary_doc["message_count"]:]
                     )
@@ -190,11 +190,39 @@ class ChatService:
         older_chats_count = len(await asyncio.to_thread(lambda: list(chat_collection.find({"conversation_id": conversation_id}).sort("created_at", 1)))) - len(recent_history)
         summary_text = history_summary or ""
         print(f"[DEBUG] Older messages count: {older_chats_count}")
+        # Retrieve RAG context (ONLY if recent history exists)
+        retrieved_context = ""
+
+        if recent_history:
+            refined_query = await GeminiService.refine_query_with_history(
+            query=new_message,
+            recent_history=formatted_recent
+        )
+
+            print(f"[DEBUG] Refined RAG query: {refined_query}")
+
+            rag_result = await RAGService.retrieve(
+            user_id=user_id,
+            query=refined_query,
+            top_k=5
+        )
+
+        else:
+            print("[DEBUG] No recent history we will be using query only RAG")
+
+            rag_result = await RAGService.retrieve(
+                user_id=user_id,
+                query=new_message,
+                top_k=5
+            )
+
+        retrieved_context = rag_result.get("context", "")
+        print(f"[DEBUG] Retrieved RAG context length: {len(retrieved_context)}")
 
         # Retrieve RAG context
-        rag_result = await RAGService.retrieve(user_id=user_id, query=new_message, top_k=5)
+        '''rag_result = await RAGService.retrieve(user_id=user_id, query=new_message, top_k=5)
         retrieved_context = rag_result["context"]
-        print(f"[DEBUG] Retrieved RAG context length: {len(retrieved_context)}")
+        print(f"[DEBUG] Retrieved RAG context length: {len(retrieved_context)}")'''
 
         # Build system prompt
         system_prompt = f"""
