@@ -128,7 +128,7 @@ class DiaryService:
         mood: Optional[str] = None,
         emoji: Optional[str] = None,
         search: Optional[str] = None
-    ) -> List[Dict]:
+    ):
         """
         Get paginated diary entries for a user.
         Filters: date_from, date_to, mood, emoji
@@ -182,26 +182,29 @@ class DiaryService:
 
         total = entry_collection.count_documents(query)
 
-        # return {
-        #  "page": page,
-        #  "limit": limit,
-        #  "total": total,
-        #  "totalPages": math.ceil(total / limit),
-        #  "data": [serialize_doc(entry) for entry in cursor]
-        #  }
-        return [serialize_doc(entry) for entry in cursor]
+        return {
+         "page": page,
+         "limit": limit,
+         "total": total,
+         "totalPages": math.ceil(total / limit),
+         "data": [serialize_doc(entry) for entry in cursor]
+         }
+        # return [serialize_doc(entry) for entry in cursor]
     
     
     
     
     
     async def get_entry(self, entry_id: str) -> Optional[Dict]:
+        print("Fetching entry with ID:", entry_id)
         if not ObjectId.is_valid(entry_id):
          return None
         if settings.USE_MONGODB:
             entry = entry_collection.find_one({"_id":ObjectId( entry_id)})
+            print("Fetched entry from DB:", entry)
             if entry:
                 entry = serialize_doc(entry)
+                print("Fetched entry:", entry)
                 return entry
             else:
                 return None
