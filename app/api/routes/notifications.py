@@ -25,3 +25,8 @@ async def generate_notifications():
     """
     created_count = await NotificationService.generate_notifications_for_all_users()
     return {"notifications_created": created_count}
+
+@router.post("/send-daily-mood")
+async def send_daily_mood():
+    await NotificationService.send_daily_mood_notifications()
+    return {"status": "Daily mood notifications sent"}

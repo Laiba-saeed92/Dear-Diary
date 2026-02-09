@@ -32,3 +32,25 @@ if __name__ == "__main__":  #when you run uvicorn app.main:app --reload the Back
     import uvicorn          #and API becomes accessible
     uvicorn.run(app, host="0.0.0.0", port=8000, reload=True)
     
+
+from apscheduler.schedulers.background import BackgroundScheduler #pip install apscheduler
+from app.services.notification_service import NotificationService
+
+
+
+
+async def daily_notification_job():
+    await NotificationService.generate_notifications_for_all_users()
+    await NotificationService.send_daily_mood_notifications()
+
+
+scheduler = BackgroundScheduler()
+scheduler.add_job(daily_notification_job, "cron", hour=2, minute=0)
+scheduler.start()
+
+
+@app.on_event("shutdown")
+def shutdown_event():
+    scheduler.shutdown()
+
+    

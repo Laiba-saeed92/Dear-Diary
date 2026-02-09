@@ -149,7 +149,7 @@ async def delete_entry(
     Delete a diary entry
     Only entries created within the last 24 hours can be deleted
     """
-    entry = diary_service.get_entry(entry_id)
+    entry = await diary_service.get_entry(entry_id)
     print("hehehehheh:", entry)
     if not entry or entry.get("user_id") != current_user["id"]:
         raise HTTPException(status_code=404, detail="Entry not found")

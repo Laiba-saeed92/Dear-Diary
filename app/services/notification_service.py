@@ -6,6 +6,9 @@ from app.services.entry_service import diary_service
 from app.utils.gemini import GeminiService
 from app.models.notification import NotificationDB
 from app.services.insights_service  import parse_datetime
+from datetime import datetime, date
+from app.services.firebase_service import send_push_notification
+
 
 
 class NotificationService:
@@ -24,7 +27,7 @@ class NotificationService:
             user_id = str(user["_id"])
 
             # Get last 50 entries
-            result = diary_service.get_user_entries(user_id, limit=50)
+            result = diary_service.get_user_entries_raw(user_id, limit=50)
             entries = result  #.get("data", [])
 
             # Skip users who wrote today
@@ -125,3 +128,37 @@ Rules:
             )
             for n in notifications
         ]
+        
+        # NEW METHOD (Firebase daily mood push)
+    @staticmethod
+    async def send_daily_mood_notifications():
+        users = user_collection.find({"is_active": True})
+
+        for user in users:
+            token = user.get("fcm_token")
+            if not token:
+                continue
+
+            title = "Your Daily Mood Insight"
+            body = "You were mostly happy today! "
+
+            try:
+                send_push_notification(
+                    token=token,
+                    title=title,
+                    body=body
+                )
+            except Exception:
+                continue
+
+            notification_collection.insert_one({
+                "user_id": str(user["_id"]),
+                "title": title,
+                "message": body,
+                "type": "reflection",
+                "is_read": False,
+                "created_at": datetime.utcnow()
+            })
+        
+        
+  

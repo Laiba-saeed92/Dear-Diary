@@ -46,3 +46,4 @@ test_data/diary_entries.json
 # Logs
 *.log
 logs/
+firebase_service_account.json

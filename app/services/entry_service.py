@@ -128,7 +128,7 @@ class DiaryService:
         
         
     
-    def get_user_entries_raw(self, user_id: str):
+    def get_user_entries_raw(self, user_id: str,limit: int = 50):
         """
         Fetch RAW (non-serialized) entries for insights / analytics
         """

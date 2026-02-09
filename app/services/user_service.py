@@ -249,7 +249,7 @@ class UserService:
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
         
-        OTP_VALIDITY_SECONDS = 5*60  # 60 seconds OTP validity
+        OTP_VALIDITY_SECONDS = 5*60  # 5 min OTP validity
 
     # Check if OTP expired
         otp_sent_at = user.get("otp_last_sent_at")
