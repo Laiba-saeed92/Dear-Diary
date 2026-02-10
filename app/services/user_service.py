@@ -29,7 +29,7 @@ class UserService:
     def get_user_by_id(self, user_id: str) -> Optional[Dict]:
         """Get user by ID, excluding password"""
         user = self.user_collection.find_one({"_id": ObjectId(user_id)})
-        print("WHat is teh user", user)
+        print("WHat is the user", user)
         
         # if user:
         #     user.pop("password", None)
