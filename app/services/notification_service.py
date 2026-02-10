@@ -1,6 +1,7 @@
 # app/services/notification_service.py
 
 from datetime import datetime, date
+from app.api.routes import notifications
 from app.db.database import user_collection, notification_collection
 from app.services.entry_service import diary_service
 from app.utils.gemini import GeminiService
@@ -33,13 +34,13 @@ class NotificationService:
             # Skip users who wrote today
             for e in entries:
                 dt = parse_datetime(e.get("created_at"))
-                if dt:
+                '''if dt:
                      print(
                     "ENTRY UTC:", dt,
                     "ENTRY DATE:", dt.date(),
                     "TODAY:", today
             )
-                continue    
+                continue   ''' 
 
             last_entry_date = max(
             (
@@ -88,21 +89,46 @@ Rules:
                 continue
 
             # Insert into DB
+            import json
+            # Ensure notifications is a list
+            if isinstance(notifications, dict):
+                notifications = [notifications]
+            elif isinstance(notifications, str):
+                try:
+                    notifications = json.loads(notifications)
+                    if isinstance(notifications, dict):
+                        notifications = [notifications]
+                except json.JSONDecodeError:
+                    notifications = []
+           
+
+            parsed_notifications = []
+            for n in notifications:
+                if isinstance(n, str):
+                    try:
+                        n = json.loads(n)
+                    except json.JSONDecodeError:
+                        continue
+                parsed_notifications.append(n)
             docs = [
-                {
-                    "user_id": user_id,
-                    "title": n["title"],
-                    "message": n["message"],
-                    "type": n["type"],
-                    "is_read": False,
-                    "created_at": datetime.utcnow()
-                }
-                for n in notifications
+             {
+                "user_id": user_id,
+                "title": n.get("title", ""),
+                "message": n.get("message", ""),
+                "type": n.get("type", "encouragement"),
+                "is_read": False,
+                "created_at": datetime.utcnow()
+            }
+            for n in parsed_notifications
             ]
 
             if docs:
                 notification_collection.insert_many(docs)
                 created_count += len(docs)
+            print(f"User {user_id}: total_entries={total_entries}, days_since_last_entry={days_since_last_entry}")
+            print(f"Generated notifications: {notifications}")
+            print(f"Parsed notifications: {parsed_notifications}")
+
 
         return created_count
 

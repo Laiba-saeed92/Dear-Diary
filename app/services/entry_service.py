@@ -176,12 +176,11 @@ class DiaryService:
         ]
 
         if date_from or date_to:
-            query["timestamp"] = {}
+            query["created_at"] = {}
             if date_from:
-                query["timestamp"]["$gte"] = date_from
+                query["created_at"]["$gte"] = date_from
             if date_to:
-                query["timestamp"]["$lte"] = date_to
-
+                query["created_at"]["$lte"] = date_to
         if mood:
             query["mood"] = mood
 
@@ -192,7 +191,7 @@ class DiaryService:
         cursor = (
             entry_collection
             .find(query)
-            .sort("timestamp", -1)  # latest entries first
+            .sort("created_at", -1)  # latest entries first
             .skip(skip)
             .limit(limit)
          )
@@ -323,37 +322,29 @@ class DiaryService:
         
     
     
-    def delete_entry(self, entry_id: str, user_id:str) -> bool:
-        if settings.USE_MONGODB:
-            existing = entry_collection.find_one({"_id": ObjectId(entry_id),"user_id": user_id})
-            if existing:
-                existing = serialize_doc(existing)
-        else:
-            existing = json_storage.get_entry_by_id(entry_id)
-        
+    def delete_entry(self, entry_id: str, user_id: str) -> bool:
+        try:
+            obj_id = ObjectId(entry_id)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid entry ID")
+    
+        existing = entry_collection.find_one({"_id": obj_id, "user_id": user_id})
+    
         if not existing:
-                #return False
             raise HTTPException(status_code=404, detail="Entry not found")
-        
-         # Check ownership
-        if existing["user_id"] != user_id:
-            raise HTTPException(status_code=403, detail="You cannot delete this entry")
-        #24 hour rule check, if we can delete entry within 24 hours
-        can_modify_entry , error_message = self.can_modify_entry(entry_id)
-        if not can_modify_entry:
-            raise HTTPException(
-            status_code=403,
-            detail=error_message
-            )
-        
-        if settings.USE_MONGODB:
-            result = entry_collection.delete_one({"_id": ObjectId(entry_id),"user_id": user_id})
-            deleted = result.deleted_count > 0
-        else:
-            deleted = json_storage.delete_entry(entry_id)
-        if not deleted:
-            raise HTTPException(status_code=400, detail="Failed to delete entry")
+        print("Entry user_id:", existing["user_id"])
+        print("Current user id:", str(user_id))
 
+    
+    # 24 hour rule
+        can_modify, error_message = self.can_modify_entry(entry_id)
+        if not can_modify:
+            raise HTTPException(status_code=403, detail=error_message)
+    
+        result = entry_collection.delete_one({"_id": obj_id, "user_id": user_id})
+        if result.deleted_count == 0:
+            raise HTTPException(status_code=400, detail="Failed to delete entry")
+    
         return True
 
         

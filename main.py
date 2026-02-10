@@ -37,8 +37,6 @@ from apscheduler.schedulers.background import BackgroundScheduler #pip install a
 from app.services.notification_service import NotificationService
 
 
-
-
 async def daily_notification_job():
     await NotificationService.generate_notifications_for_all_users()
     await NotificationService.send_daily_mood_notifications()

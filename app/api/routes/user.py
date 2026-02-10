@@ -77,8 +77,10 @@ async def update_profile(
 
     # If email is updated, send verification code
     if "email" in update_data:
-        code = service.generate_verification_code(updated_user.email)
-        await email_service.send_verification_code(updated_user.email, code)
+        #code = UserService.generate_verification_code(updated_user.email)
+        import secrets
+        code = str(secrets.randbelow(9000) + 1000)
+        await email_service.send_verification_code(updated_user["email"], code)
         return {
             **updated_user.dict(),
             "message": "Profile updated. Please verify your new email address.",

@@ -6,6 +6,7 @@ from app.services.entry_service import diary_service
 from bson import ObjectId
 from app.db.database import entry_collection
 from datetime import datetime, timedelta
+from app.utils.entry import get_user_entries_raw_7_days
 
 router = APIRouter(prefix="/insights", tags=["Insights"])
 
@@ -15,16 +16,21 @@ def get_user_entries_raw(user_id: ObjectId):
         "user_id": user_id
     }))
     
-def get_user_entries_raw_7_days(user_id: str):
-    seven_days_ago = (
-        datetime.utcnow() - timedelta(days=7)
-    ).isoformat() + "Z"
+'''def get_user_entries_raw_7_days(user_id: str):
+    seven_days_ago = datetime.utcnow() - timedelta(days=7)
 
-    return list(entry_collection.find({
-        "user_id": user_id,
-        "created_at": {"$gte": seven_days_ago}
-    }))
+    # Fetch all user entries first
+    all_entries = list(entry_collection.find({"user_id": user_id}))
 
+    # Convert string to datetime and filter
+    filtered_entries = [
+        e for e in all_entries
+        if datetime.fromisoformat(e["created_at"].replace("Z", "")) >= seven_days_ago
+    ]
+
+    return filtered_entries'''
+
+    
 
 from bson import ObjectId
 
@@ -32,7 +38,7 @@ from bson import ObjectId
 async def get_overview(
     user: dict = Depends(get_current_active_user)  # note: dict type
 ):
-    return InsightsService.overview( user)
+    return await InsightsService.overview( user)
 
 
 
@@ -40,15 +46,15 @@ async def get_overview(
 async def get_mood_distribution(
     user: dict = Depends(get_current_active_user)
 ):
-    return InsightsService.mood_distribution(user["id"])
+    return await InsightsService.mood_distribution(user["id"])
 
 
 @router.get("/mood-trend")
 async def get_mood_trend(
     user: dict = Depends(get_current_active_user)
 ):
-    entries = get_user_entries_raw_7_days(user["id"])
-    return InsightsService.mood_trend(entries)
+    
+    return await InsightsService.mood_trend(user)
 
 
 
@@ -57,7 +63,7 @@ async def get_common_themes(
     user: dict = Depends(get_current_active_user)
 ):
     entries = get_user_entries_raw_7_days(user["id"])
-    return InsightsService.common_themes(entries)
+    return await InsightsService.common_themes(entries)
 
 
 @router.get("/best-writing-time")
@@ -65,7 +71,7 @@ async def get_best_writing_time(
     user: dict = Depends(get_current_active_user)
 ):
     entries = get_user_entries_raw_7_days(user["id"])
-    return InsightsService.best_writing_time(entries)
+    return await InsightsService.best_writing_time(entries)
 
 
 @router.get("/ai-summary")
@@ -75,9 +81,9 @@ async def get_ai_summary(
     entries = get_user_entries_raw_7_days(user["id"])
 
     # signals for AI
-    overview = InsightsService.overview( user)
-    common_themes = InsightsService.common_themes(entries)
-    best_time = InsightsService.best_writing_time(entries)
+    overview = await InsightsService.overview( user)
+    common_themes = await InsightsService.common_themes(entries)
+    best_time = await InsightsService.best_writing_time(entries)
 
     signals = {
         "dominant_mood": overview.get("dominant_mood"),

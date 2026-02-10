@@ -1,3 +1,4 @@
+from email.mime import text
 import re, json
 import asyncio
 from google import genai
@@ -20,18 +21,29 @@ class GeminiService:
 
     @staticmethod
     async def generate_json(prompt: str):
-        text = await GeminiService.generate_response([{"role":"user","content":prompt}])
+        text = await GeminiService.generate_response(
+         [{"role": "user", "content": prompt}]
+    )
+
         if not text:
-            return []
-        match = re.search(r"\[.*\]", text, re.DOTALL)
-        if not match:
-            return []
-        try:
-            data = json.loads(match.group())
-            return data if isinstance(data, list) else []
-        except json.JSONDecodeError:
-            return []
-        
+            return None
+
+    # Try object first {}
+        obj_match = re.search(r"\{.*?\}", text, re.DOTALL)
+        if obj_match:
+            try:
+                return json.loads(obj_match.group())
+            except json.JSONDecodeError:
+                pass
+    # Fallback: try array []
+        arr_match = re.search(r"\[.*?\]", text, re.DOTALL)
+        if arr_match:
+            try:
+                return json.loads(arr_match.group())
+            except json.JSONDecodeError:
+                pass
+        return None
+
 
 
     @staticmethod

@@ -4,13 +4,15 @@ from typing import List
 import re
 from collections import Counter
 from unittest import result
-from app.api.routes import user
+#from app.api.routes import user
+from app.utils.entry import get_user_entries_raw_7_days
 from app.services.insights_ai_service import InsightsAIService
 from datetime import datetime
 from app.models.insights import Overview, AiSummary, MonthlyReport
 from app.services.entry_service import DiaryService
 from bson import ObjectId
 from app.db.database import entry_collection
+from app.utils.gemini import GeminiService
 
 def parse_datetime(value):
         """
@@ -29,7 +31,7 @@ def parse_datetime(value):
 class InsightsService:
 
     @staticmethod
-    def overview(user: dict):
+    async def overview(user: dict):
 
         
         total_entries = DiaryService.get_total_entries(user["id"])
@@ -46,7 +48,7 @@ class InsightsService:
 
 
     @staticmethod
-    def mood_distribution(user_id: str):
+    async def mood_distribution(user_id: str):
         pipeline = [
     # Count each mood + emoji
         {
@@ -122,19 +124,49 @@ class InsightsService:
         
     
     @staticmethod
-    def mood_trend(entries):
+    async def mood_trend(user: dict):
     
         mood_scores = {
-            "Happy": 3,
-            "Calm": 2,
-            "Neutral": 1,
-            "Stressed": -1,
-            "Sad": -2
+        "Happy": 3,
+        "Excited": 4,       # positive mood
+        "Calm": 2,
+        "Neutral": 1,
+        "Bored": -1,        # negative mood
+        "Stressed": -2,
+        "Sad": -3,
+        "Anxious": -2       # negative mood
         }
+         # Fetch entries for the last 7 days
+        entries = get_user_entries_raw_7_days(user["id"])
+
+    # Debug: check what entries are returned
+        print("Number of entries:", len(entries))
+        for e in entries:
+            print(e["title"], e["created_at"], e["mood"])
 
         score = sum(mood_scores.get(e.get("mood"), 0) for e in entries)
+            # Prepare prompt for Gemini
+        prompt = f"""
+You are a kind, emotionally intelligent journaling assistant.
+Return ONLY valid JSON.
+Do not add explanations.just one line message(max 15 words) .Also say improving, declining or stable.
+Do not wrap in markdown.
 
-        if score > 0:
+A user has the following mood score over the past week: {score}.
+- Positive score means improving mood
+- Negative score means declining mood
+- Zero score means stable mood
+
+Generate a short, warm, supportive message describing the user's mood trend.
+Also return the trend name (Improving / Declining / Stable) in JSON like:
+
+{{"message": "..."}}
+"""
+
+        result = await GeminiService.generate_json(prompt)
+        return result
+
+    '''if score > 0:
             return {
                 "trend": "Improving",
                 "message": "Your overall mood has been improving over the past week. Keep it up!"
@@ -149,10 +181,10 @@ class InsightsService:
                 "trend": "Stable",
                 "message": "Your mood has been stable over the past week."
             }
-            
+        '''
             
     @staticmethod
-    def common_themes(entries):
+    async def common_themes(entries):
         if not entries:
             return {
                 "themes": [],
@@ -177,9 +209,28 @@ class InsightsService:
             for word in keywords:
                 matches = re.findall(rf"\b{word}\b", text)
                 counter[theme] += len(matches)
+        top_themes = [k for k, v in counter.most_common(3) if v > 0]
+
+        # Prompt Gemini to generate message
+        prompt = f"""
+You are a kind, emotionally intelligent journaling assistant.
+
+The user frequently writes about the following themes: {top_themes}.
+Generate a warm, friendly, and supportive  message for the user.
+Write ONE short, friendly sentence (max 15 words) describing this.
+Do NOT include emojis.
+Do NOT include titles.
+Do NOT explain.
+Return ONLY valid JSON exactly like this:
+{{"message": "You often write about ..."}}
+
+"""
+
+        result = await GeminiService.generate_json(prompt)
+        return result       
 
         # Remove themes with zero mentions
-        counter = Counter({k: v for k, v in counter.items() if v > 0})
+    '''counter = Counter({k: v for k, v in counter.items() if v > 0})
 
         if not counter:
             return {
@@ -205,18 +256,55 @@ class InsightsService:
         return {
            # "themes": theme_names,
             "message": message
-        }
+    }'''
+    
+    @staticmethod
+    def get_time_bucket(hour: int):
+        if 5 <= hour < 12:
+            return "morning", "around 6–10 AM"
+        elif 12 <= hour < 17:
+            return "afternoon", "around 1–4 PM"
+        elif 17 <= hour < 21:
+            return "evening", "around 6–9 PM"
+        else:
+            return "night", "around 9–11 PM"
     
     
     @staticmethod
-    def best_writing_time(entries):
+    async def best_writing_time(entries):
         hours = [
             parse_datetime(e.get("created_at")).hour
             for e in entries
             if parse_datetime(e.get("created_at")) is not None
     ]
+        most_common_hour = Counter(hours).most_common(1)[0][0]
 
-        if not hours:
+        period, time_range = InsightsService.get_time_bucket(most_common_hour)
+
+        # Prompt Gemini to generate a personalized message
+        prompt = f"""
+You are a journaling assistant.
+
+
+The user usually writes in the {period}, {time_range}.
+Write ONE short friendly sentence (max 15 words).
+
+You MUST naturally mention BOTH:
+- the period ({period})
+- the time range ({time_range})
+
+Return ONLY valid JSON:
+{{"message": "..."}}
+"""
+
+        result = await GeminiService.generate_json(prompt)
+        return {
+        
+        "message": result.get("message")
+        if result else f"You’re most active in the {period}, {time_range}."
+    }
+
+    '''if not hours:
             return {
                 "time_range": "Unknown",
                 "message": "Not enough data yet."
@@ -238,7 +326,7 @@ class InsightsService:
             return {
                 "time_range": "Afternoon",
                 "message": "You tend to write during the afternoon."
-            }
+        }'''
             
             
     @staticmethod

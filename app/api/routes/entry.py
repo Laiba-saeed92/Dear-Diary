@@ -140,6 +140,7 @@ async def update_entry(
 
 
 
+
 @router.delete("/entries/{entry_id}", status_code=204)
 async def delete_entry(
     entry_id: str,
@@ -149,19 +150,26 @@ async def delete_entry(
     Delete a diary entry
     Only entries created within the last 24 hours can be deleted
     """
+
     entry = await diary_service.get_entry(entry_id)
     print("hehehehheh:", entry)
-    if not entry or entry.get("user_id") != current_user["id"]:
+
+    #FIX: normalize user id to string
+    current_user_id = str(current_user["id"])
+
+    if not entry or entry.get("user_id") != current_user_id:
         raise HTTPException(status_code=404, detail="Entry not found")
-    
+
     try:
-        success = diary_service.delete_entry(entry_id, current_user["id"])
+        success =  diary_service.delete_entry(entry_id, current_user_id)
         if not success:
             raise HTTPException(status_code=400, detail="Failed to delete entry")
-        print("ENTRY NOT FOUND, RETURNING FALSE")
-        return 
+
+        return  # 204 No Content
+
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
 
 '''@router.get("/entries/stats/count")
 async def get_entry_count(

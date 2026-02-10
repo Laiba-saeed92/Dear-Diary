@@ -228,7 +228,8 @@ class UserService:
         )
 
         #Send email (async email service)
-        self.email_service.send_verification_code(
+        await asyncio.to_thread(
+            self.email_service.send_verification_code,
             email,
             code
         )
@@ -375,7 +376,7 @@ class UserService:
     async def resend_otp(self, email: str, otp_type: str):
     
         OTP_VALIDITY_SECONDS = 5*60    # OTP expires after 60 seconds
-        RESEND_COOLDOWN_SECONDS = 60  # Minimum time before resending OTP
+        RESEND_COOLDOWN_SECONDS = 5*60  # Minimum time before resending OTP
 
         #Find user
         user = self.user_collection.find_one({"email": email})
