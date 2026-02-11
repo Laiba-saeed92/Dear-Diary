@@ -217,7 +217,7 @@ class UserService:
             "deleted_at": datetime.utcnow(),
             "is_active": True,
             "notifications_enabled": True,
-          
+            "fcm_tokens": [],
             
         }
 

@@ -51,6 +51,7 @@ class InsightsService:
     async def mood_distribution(user_id: str):
         pipeline = [
     # Count each mood + emoji
+        {"$match": {"user_id": user_id}},
         {
         "$group": {
             "_id": {"mood": "$mood", "emoji": "$emoji"},
