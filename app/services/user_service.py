@@ -277,8 +277,8 @@ class UserService:
         
 
     #Login
-    def login(self, email: str, password: str, fcm_token: str | None): 
-        print("Received FCM token:", fcm_token)
+    def login(self, email: str, password: str, fcmToken: str | None): 
+        print("Received FCM token:", fcmToken)
         """Login endpoint logic"""
         email = self.normalize_email(email)
         user = self.user_collection.find_one({"email": email,"is_deleted": False})
@@ -294,12 +294,12 @@ class UserService:
         
         if not user.get("email_verified"):
             raise HTTPException(status_code=403, detail="Email not verified")
-        if fcm_token:
+        if fcmToken:
             self.user_collection.update_one(
                 {"_id": user["_id"]},
                 {
                     "$addToSet": {
-                    "fcm_tokens": fcm_token
+                    "fcm_tokens": fcmToken
                 }
             }
         )
@@ -454,12 +454,12 @@ class UserService:
 
     from bson import ObjectId
 
-    async def remove_fcm_token(user_id: str, fcm_token: str):
-        await user_collection.update_one(
+    async def remove_fcm_token(self, user_id: str, fcmToken: str):
+        self.user_collection.update_one(
             {"_id": ObjectId(user_id)},
             {
             "$pull": {
-                "fcm_tokens": fcm_token
+                "fcmTokens": fcmToken
             }
         }
     )

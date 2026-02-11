@@ -39,7 +39,7 @@ def verify_email(
 #Login endpoint
 @router.post("/login")
 def login(user_login: UserLogin, service: UserService = Depends(get_user_service)):
-    return service.login(user_login.email, user_login.password, fcm_token=user_login.fcm_token)
+    return service.login(user_login.email, user_login.password, fcmToken=user_login.fcmToken)
 
 #Forgot password endpoint
 @router.post("/forgot-password")
@@ -82,7 +82,7 @@ async def logout(
     ):
     await service.remove_fcm_token(
         user_id=current_user["id"],
-        fcm_token=data.fcm_token
+        fcmToken=data.fcmToken
     )
     return {"message": "Logged out successfully"}
 

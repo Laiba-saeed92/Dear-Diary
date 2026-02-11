@@ -100,7 +100,7 @@ class VerifyEmailRequest(BaseModel):
 class UserLogin(BaseModel): #also for auth router n service
     email: str
     password: str
-    fcm_token: Optional[str] = None
+    fcmToken: Optional[str] = None
     
 #For forgot password
 
@@ -143,4 +143,5 @@ class ResendOTPRequest(BaseModel):
     type: str       # "verify_email" | "forgot_password"
     
 class LogoutRequest(BaseModel):
-    fcm_token: str
+    fcmToken: str
+    

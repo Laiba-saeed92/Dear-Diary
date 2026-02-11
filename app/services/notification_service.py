@@ -8,7 +8,7 @@ from app.utils.gemini import GeminiService
 from app.models.notification import NotificationDB
 from app.services.insights_service  import parse_datetime
 from datetime import datetime, date
-from app.services.firebase_service import send_push_notification
+from app.services.firebase_service import send_multicast_notification
 
 
 
@@ -161,7 +161,7 @@ Rules:
         users = user_collection.find({"is_active": True})
 
         for user in users:
-            token = user.get("fcm_token")
+            token = user.get("fcmToken")
             if not token:
                 continue
 
@@ -169,8 +169,8 @@ Rules:
             body = "You were mostly happy today! "
 
             
-            fcm_responses =send_push_notification(
-                    token=token,
+            fcm_responses =send_multicast_notification(
+                    tokens=[token],
                     title=title,
                     body=body
                 )
@@ -179,7 +179,7 @@ Rules:
                 if response == "NotRegistered":
                     await user_collection.update_one(
                         {"_id": user["_id"]},
-                        {"$pull": {"fcm_tokens": token}}
+                        {"$pull": {"fcmTokens": token}}
                 )
 
             notification_collection.insert_one({

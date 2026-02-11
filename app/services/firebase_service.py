@@ -20,3 +20,14 @@ def send_push_notification(token: str, title: str, body: str, data: dict | None 
         data=data or {}
     )
     return messaging.send(message)
+
+def send_multicast_notification(tokens, title, body):
+    message = messaging.MulticastMessage(
+        notification=messaging.Notification(
+            title=title,
+            body=body
+        ),
+        tokens=tokens
+    )
+    response = messaging.send_multicast(message)
+    print(f"{response.success_count} messages sent successfully")
