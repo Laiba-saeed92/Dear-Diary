@@ -168,14 +168,19 @@ Rules:
             title = "Your Daily Mood Insight"
             body = "You were mostly happy today! "
 
-            try:
-                send_push_notification(
+            
+            fcm_responses =send_push_notification(
                     token=token,
                     title=title,
                     body=body
                 )
-            except Exception:
-                continue
+            #it will clean up the dead tokens from DB which are no longer valid and causing errors in sending notifications
+            for token, response in fcm_responses.items():
+                if response == "NotRegistered":
+                    await user_collection.update_one(
+                        {"_id": user["_id"]},
+                        {"$pull": {"fcm_tokens": token}}
+                )
 
             notification_collection.insert_one({
                 "user_id": str(user["_id"]),

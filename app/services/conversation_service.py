@@ -157,7 +157,7 @@ class ConversationService:
                         id=str(chat["_id"]),
                         conversation_id=chat["conversation_id"],
                         content=chat["content"],
-                        chat_by_user=(chat.get("role") == "user"),
+                        chat_by_user= chat["chat_by_user"],
                         created_at=chat["created_at"]
                     )
                 )

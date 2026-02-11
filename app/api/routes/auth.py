@@ -2,10 +2,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from app.models.user import (
     UserSignup, UserLogin, VerifyEmailRequest, ForgotPasswordRequest,
-    VerifyResetCodeRequest, ResetPasswordRequest ,ResendOTPRequest
+    VerifyResetCodeRequest, ResetPasswordRequest ,ResendOTPRequest,LogoutRequest
 )
 from app.api.deps import get_user_service
 from app.services.user_service import UserService #,send_account_email
+from app.api.deps import get_current_active_user
 
 #from fastapi import BackgroundTasks
 
@@ -38,7 +39,7 @@ def verify_email(
 #Login endpoint
 @router.post("/login")
 def login(user_login: UserLogin, service: UserService = Depends(get_user_service)):
-    return service.login(user_login.email, user_login.password)
+    return service.login(user_login.email, user_login.password, fcm_token=user_login.fcm_token)
 
 #Forgot password endpoint
 @router.post("/forgot-password")
@@ -73,5 +74,16 @@ async def resend_otp(
     return {"message": "Verification code resent"}
 
 
+@router.post("/logout")
+async def logout(
+    data: LogoutRequest,
+    service: UserService = Depends(get_user_service),
+    current_user: dict = Depends(get_current_active_user)
+    ):
+    await service.remove_fcm_token(
+        user_id=current_user["id"],
+        fcm_token=data.fcm_token
+    )
+    return {"message": "Logged out successfully"}
 
     

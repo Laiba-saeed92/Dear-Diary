@@ -1,5 +1,6 @@
 # app/services/user_service.py
 import email
+#from os import sync
 from typing import Optional, Dict
 from datetime import datetime, timedelta
 import secrets
@@ -276,7 +277,8 @@ class UserService:
         
 
     #Login
-    def login(self, email: str, password: str): 
+    def login(self, email: str, password: str, fcm_token: str | None): 
+        print("Received FCM token:", fcm_token)
         """Login endpoint logic"""
         email = self.normalize_email(email)
         user = self.user_collection.find_one({"email": email,"is_deleted": False})
@@ -286,16 +288,26 @@ class UserService:
         
         if not bcrypt.checkpw(      #always use bcrypt.checkpw() in login.
             password.encode("utf-8"),
-            user["password"].encode("utf-8")
+            user["password"].encode("utf-8") 
          ):
             raise HTTPException(status_code=401, detail="Invalid credentials")
         
         if not user.get("email_verified"):
             raise HTTPException(status_code=403, detail="Email not verified")
-
+        if fcm_token:
+            self.user_collection.update_one(
+                {"_id": user["_id"]},
+                {
+                    "$addToSet": {
+                    "fcm_tokens": fcm_token
+                }
+            }
+        )
+    
         token = create_access_token({"sub": str(user["_id"])})
         return {"access_token": token, "token_type": "bearer"}
-
+        
+    
 
 
     #Forgot password -> send reset code
@@ -438,3 +450,16 @@ class UserService:
             "cooldown_seconds": RESEND_COOLDOWN_SECONDS,
             "otp_valid_seconds": OTP_VALIDITY_SECONDS
         }
+
+
+    from bson import ObjectId
+
+    async def remove_fcm_token(user_id: str, fcm_token: str):
+        await user_collection.update_one(
+            {"_id": ObjectId(user_id)},
+            {
+            "$pull": {
+                "fcm_tokens": fcm_token
+            }
+        }
+    )
