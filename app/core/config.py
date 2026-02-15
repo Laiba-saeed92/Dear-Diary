@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
 
     MONGODB_URI_PROD: str = Field(..., alias='MONGODB_URI_PROD')  # No default, must be set in .env
-    MONGO_URI_DEV: str =Field(..., alias='MONGODB_URI_DEV')
+    MONGODB_URI_DEV: str =Field(..., alias='MONGODB_URI_DEV')
     CORS_ORIGINS: list[str] = []
     @property 
     def cors_origins_list(self) -> List[str]:

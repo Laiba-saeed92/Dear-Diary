@@ -23,7 +23,7 @@ class DiaryEntry(BaseModel):
 
 class DiaryEntryCreate(BaseModel):
     title: Optional[str]
-    content: str= Field(..., description="Diary content cannot be empty")
+    content: str= Field(...,min_length=30, max_length=5000, description="Diary content cannot be empty")
     mood: str= Field(..., description="Mood cannot be empty")
     emoji: str= Field(..., description="Emoji cannot be empty")
     
@@ -34,8 +34,13 @@ class DiaryEntryCreate(BaseModel):
             raise ValueError("Content cannot be empty or just spaces")
         if len(stripped) < 30:
             raise ValueError("Entry is too short. Please write at least 30 characters")
-        return stripped
+        
     
+        max_chars = 5000
+        if len(stripped) > max_chars:
+            raise ValueError(f"Entry is too long. Maximum allowed is {max_chars} characters")
+    
+        return stripped
     
 
 class DiaryEntryUpdate(BaseModel):

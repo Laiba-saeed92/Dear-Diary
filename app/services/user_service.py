@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 import secrets
 from xml.parsers.expat import errors
 from fastapi import HTTPException, status
+#from app.api.routes import user
 from app.services.email_service import email_service
 from app.db.database import user_collection
 from app.core.security import create_access_token
@@ -187,7 +188,7 @@ class UserService:
         #Check if user exists (PyMongo in thread)
         existing = await asyncio.to_thread(
             self.user_collection.find_one,
-            {"email": email}
+            {"email": email, "is_deleted": False}
         )
 
         if existing:
@@ -217,7 +218,7 @@ class UserService:
             "reset_code_used": False,
             "deleted_at": datetime.utcnow(),
             "is_active": True,
-            "notifications_enabled": True,
+            "notification_enabled": True,
             "fcm_tokens": [],
             
         }
@@ -318,9 +319,17 @@ class UserService:
             raise HTTPException(status_code=404, detail="User not found")
 
         code = str(secrets.randbelow(9000) + 1000)
+        now = datetime.utcnow()
         self.user_collection.update_one(
             {"_id": user["_id"]},
-            {"$set": {"reset_code": code, "reset_code_used": False}}
+            {
+                "$set": {
+                "reset_code": code,
+                "reset_code_used": False,
+                "otp_last_sent_at": now,
+                "updated_at": now
+            }
+        }
         )
         # 3. Send email
         if not hasattr(self.email_service, "send_password_reset_code"):
@@ -360,17 +369,17 @@ class UserService:
 
 
     #Reset password
-    def change_password(self, user_id: str, current_password: str, new_password: str):
-        user = self.user_collection.find_one({"_id": ObjectId(user_id)})
+    def reset_password(self, email: str, reset_code: str, new_password: str):
+        user = self.user_collection.find_one({"email": email})
 
         if not user:
-         return False
+            raise HTTPException(status_code=404, detail="User not found")
 
-        if not bcrypt.checkpw(
-         current_password.encode("utf-8"),
-         user["password"].encode("utf-8")
-    ):
-         return False
+        if user.get("reset_code") != reset_code:
+            raise HTTPException(status_code=400, detail="Invalid reset code")
+
+
+    # OPTIONAL: check expiration here if needed
 
         hashed = bcrypt.hashpw(
             new_password.encode("utf-8"),
@@ -378,11 +387,18 @@ class UserService:
         ).decode("utf-8")
 
         self.user_collection.update_one(
-        {"_id": user["_id"]},
-        {"$set": {"password": hashed}}
+            {"_id": user["_id"]},
+            {
+                "$set": {
+                "password": hashed,
+                "reset_code_used": False,
+                "updated_at": datetime.utcnow()
+                }
+            }
         )
 
-        return True
+        return {"message": "Password reset successfully"}
+
 
 #verify otp
     async def resend_otp(self, email: str, otp_type: str):

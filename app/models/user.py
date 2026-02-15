@@ -9,7 +9,7 @@ class User(BaseModel): #for user router responses
     first_name: str
     last_name: str
     email: str
-    password: str
+    #password: str
     created_at: datetime
     current_streak: int = 0
     longest_streak: int = 0

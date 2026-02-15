@@ -1,25 +1,25 @@
+# deps.py
+from __future__ import annotations  # allows forward references without quotes
+from typing import TYPE_CHECKING
 from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPBearer
 from app.core.security import verify_token
-#from app.core.security import oauth2_scheme
 from app.services.email_service import email_service
 from app.db.database import user_collection
-from app.services.user_service import UserService
-user_service = UserService(user_collection, email_service)
-from fastapi import Depends, HTTPException
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from app.core.security import verify_token  # function to decode/verify JWT
-from app.services.user_service import UserService  # your user service
 
-# Create an HTTPBearer instance
+# HTTPBearer instance
 bearer_scheme = HTTPBearer()
-#Optional: provide as FastAPI dependency
+
+# Only for type hints, avoids circular import
+if TYPE_CHECKING:
+    from app.services.user_service import UserService
+
+# Factory function to provide UserService
 def get_user_service() -> UserService:
-    """
-    Factory function to get a new UserService instance.
-    """
+    from app.services.user_service import UserService  # local import to break circular import
     return UserService(user_collection, email_service)
 
-# Dependency to get current user from token
+# Dependency to get current user from JWT token
 def get_current_user(
     user_id: str = Depends(verify_token),
     service: UserService = Depends(get_user_service)
@@ -27,14 +27,14 @@ def get_current_user(
     """
     Fetch the current user from DB using the token's user_id.
     """
-    print("jhk", user_id)
     user = service.get_user_by_id(user_id)
-    
-    
-    
     if not user:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token"
+        )
     return user
+
 
 # Dependency: get current active user
 
@@ -45,7 +45,7 @@ async def get_current_active_user(
     Ensure current user is active.
     """
     
-    print("ssd", current_user)
+    print("The current user is:", current_user)
     
     # if not current_user.is_active:
     #     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")

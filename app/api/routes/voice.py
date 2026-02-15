@@ -12,7 +12,9 @@ router = APIRouter()
 client = genai.Client(api_key=settings.GEMINI_API_KEY)
 
 
-#MAX_DURATION_SECONDS = 2 * 60  # 2 minutes
+MAX_DURATION_SECONDS = 300      # 5 minutes
+MAX_TRANSCRIPTION_CHARS = 6000  # Match text entry limit
+
 
 @router.post("/voice/transcribe")
 async def transcribe_voice(audio: UploadFile = File(...)):

@@ -57,11 +57,11 @@ async def verify_reset_code(verify_reset_code: VerifyResetCodeRequest, service: 
 @router.post("/reset-password")
 async def reset_password(reset_password: ResetPasswordRequest, service: UserService = Depends(get_user_service)):
   
-    service.reset_password(email=reset_password.email,
+    return service.reset_password(email=reset_password.email,
         reset_code=reset_password.reset_code,
         new_password=reset_password.new_password,
     )
-    return {"message": "Password reset successfully"}
+    
 
 # app/api/routes/auth.py
 

@@ -4,7 +4,7 @@ from app.core.config import settings
 
 
 if settings.USE_MONGODB:
-    mongo_uri = settings.MONGODB_URI_PROD if getattr(settings, "USE_PROD_DB", False) else settings.MONGO_URI_DEV
+    mongo_uri = settings.MONGODB_URI_PROD if getattr(settings, "USE_PROD_DB", False) else settings.MONGODB_URI_DEV
 
     client = MongoClient(
     mongo_uri,
