@@ -163,7 +163,7 @@ class UserService:
 
         result =  self.user_collection.update_one(
             {"_id": ObjectId(user_id), "is_deleted": {"$ne": True}},
-            {"$set": {"notifications_enabled": enabled}}
+            {"$set": {"notification_enabled": enabled}}
         )
 
         return result.matched_count == 1
@@ -219,7 +219,7 @@ class UserService:
             "deleted_at": datetime.utcnow(),
             "is_active": True,
             "notification_enabled": True,
-            "fcm_tokens": [],
+            "fcmTokens": [],
             
         }
 
@@ -299,8 +299,8 @@ class UserService:
             self.user_collection.update_one(
                 {"_id": user["_id"]},
                 {
-                    "$addToSet": {
-                    "fcm_tokens": fcmToken
+                "$addToSet": {
+                "fcmTokens": fcmToken
                 }
             }
         )
@@ -404,7 +404,7 @@ class UserService:
     async def resend_otp(self, email: str, otp_type: str):
     
         OTP_VALIDITY_SECONDS = 5*60    # OTP expires after 60 seconds
-        RESEND_COOLDOWN_SECONDS = 5*60  # Minimum time before resending OTP
+        RESEND_COOLDOWN_SECONDS = 60  # Minimum time before resending OTP
 
         #Find user
         user = self.user_collection.find_one({"email": email})
@@ -471,7 +471,7 @@ class UserService:
     from bson import ObjectId
 
     async def remove_fcm_token(self, user_id: str, fcmToken: str):
-        self.user_collection.update_one(
+        result = await self.user_collection.update_one(
             {"_id": ObjectId(user_id)},
             {
             "$pull": {
@@ -479,3 +479,4 @@ class UserService:
             }
         }
     )
+        return result.modified_count == 1

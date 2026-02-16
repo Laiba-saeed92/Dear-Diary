@@ -158,10 +158,10 @@ Rules:
         # NEW METHOD (Firebase daily mood push)
     @staticmethod
     async def send_daily_mood_notifications():
-        users = user_collection.find({"is_active": True})
+        users = user_collection.find({"is_active": True, "notification_enabled": True})
 
         for user in users:
-            token = user.get("fcmToken")
+            token = user.get("fcmTokens", [])
             if not token:
                 continue
 
