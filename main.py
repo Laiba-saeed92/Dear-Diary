@@ -33,22 +33,26 @@ if __name__ == "__main__":  #when you run uvicorn app.main:app --reload the Back
     uvicorn.run(app, host="0.0.0.0", port=8000, reload=True)
     
 
-from apscheduler.schedulers.background import BackgroundScheduler #pip install apscheduler
+from apscheduler.schedulers.background import BackgroundScheduler
+import asyncio
 from app.services.notification_service import NotificationService
 
+scheduler = BackgroundScheduler()
 
 async def daily_notification_job():
-    await NotificationService.generate_notifications_for_all_users()
-    await NotificationService.send_daily_mood_notifications()
+    # Now this method handles AI generation, FCM sending, and DB insertion
+    await NotificationService.send_ai_notifications_for_all_users()
 
+# Helper to run async coroutines in APScheduler
+def run_async(coro):
+    asyncio.get_event_loop().create_task(coro())
 
-scheduler = BackgroundScheduler()
-scheduler.add_job(daily_notification_job, "cron", hour=2, minute=0)
+# Schedule the job at 2:00 AM every day
+scheduler.add_job(lambda: run_async(daily_notification_job), "cron", hour=2, minute=0)
+
 scheduler.start()
 
-
+# Shutdown scheduler when app stops
 @app.on_event("shutdown")
 def shutdown_event():
     scheduler.shutdown()
-
-    

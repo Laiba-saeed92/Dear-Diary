@@ -24,8 +24,8 @@ class Settings(BaseSettings):
         return self.CORS_ORIGINS
 
     GEMINI_API_KEY: Optional[str] = None #Optional is good if Gemini features are not always enabled
-    USE_PROD_DB: bool = False  # Set to True to use MongoDB nd False for JSON storage
-    USE_MONGODB: bool = False
+    USE_PROD_DB: bool = Field(False, alias="USE_PROD_DB") # Set to True to use MongoDB nd False for JSON storage
+    USE_MONGODB: bool = Field(False, alias="USE_MONGODB")
     #JSON_STORAGE_PATH: str = "app/db/json_storage.py"
      #Email / SMTP settings required for EmailService
      ##This field may exist OR may be missing,If it is not set, the default is None, #Pydantic will not crash if .env doesn’t provide it

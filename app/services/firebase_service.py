@@ -29,5 +29,15 @@ def send_multicast_notification(tokens, title, body):
         ),
         tokens=tokens
     )
-    response = messaging.send_multicast(message)
-    print(f"{response.success_count} messages sent successfully")
+    response = messaging.send_each_for_multicast(message)
+    print("Success:", response.success_count)
+    print("Failure:", response.failure_count)
+
+    results = {}
+    for idx, resp in enumerate(response.responses):
+        if resp.success:
+            results[tokens[idx]] = "Success"
+        else:
+            results[tokens[idx]] = str(resp.exception)
+
+    return results
