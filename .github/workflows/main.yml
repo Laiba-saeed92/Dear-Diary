@@ -2,7 +2,7 @@ name: FastAPI CI/CD on Amazon Linux
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, development ]
 
 jobs:
   deploy:
