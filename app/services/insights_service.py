@@ -13,6 +13,8 @@ from app.services.entry_service import DiaryService
 from bson import ObjectId
 from app.db.database import entry_collection
 from app.utils.gemini import GeminiService
+from datetime import timezone
+from zoneinfo import ZoneInfo
 
 def parse_datetime(value):
         """
@@ -139,6 +141,12 @@ class InsightsService:
         }
          # Fetch entries for the last 7 days
         entries = get_user_entries_raw_7_days(user["id"])
+        
+        if not entries:
+            return {
+                "message": "You haven't added any entries this week.",
+                "trend": "No Data"
+            }
 
     # Debug: check what entries are returned
         print("Number of entries:", len(entries))
@@ -272,12 +280,19 @@ Return ONLY valid JSON exactly like this:
     
     
     @staticmethod
-    async def best_writing_time(entries):
+    async def best_writing_time(user_id: str):
+        entries = get_user_entries_raw_7_days(user_id)
+
+        if not entries:
+            return {"message": "Not enough entries in the last 7 days to detect writing time."}
+        pakistan_tz = ZoneInfo("Asia/Karachi")
         hours = [
-            parse_datetime(e.get("created_at")).hour
+            parse_datetime(e.get("created_at"))
+            .astimezone(pakistan_tz)
+            .hour
             for e in entries
             if parse_datetime(e.get("created_at")) is not None
-    ]
+        ]
         most_common_hour = Counter(hours).most_common(1)[0][0]
 
         period, time_range = InsightsService.get_time_bucket(most_common_hour)
