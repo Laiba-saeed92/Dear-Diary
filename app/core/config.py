@@ -41,17 +41,8 @@ class Settings(BaseSettings):
     
 
 
-'''conf = ConnectionConfig(
-
-    MAIL_USERNAME="shayanumar277@gmail.com",
-    MAIL_PASSWORD="ctaxtfwkyqrsbche",  # use App Password for Gmail
-    MAIL_FROM="shayanumar277@gmail.com",
-    MAIL_PORT=587,
-    MAIL_SERVER="smtp.gmail.com",
-    MAIL_STARTTLS=True,
-    MAIL_SSL_TLS=False,
-    USE_CREDENTIALS=True
-)'''
+    GOOGLE_CLIENT_ID: str
+    #APPLE_CLIENT_ID: str
     
 settings = Settings() # AS .env = storage raw text ,settings is the Python object that loads and exposes .env values
 #app/core/config.py connects Python to .env file because Python cannot read .env by itself.BaseSettings is the bridge

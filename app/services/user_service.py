@@ -1,12 +1,12 @@
 # app/services/user_service.py
 import email
 #from os import sync
+import token
 from typing import Optional, Dict
 from datetime import datetime, timedelta
 import secrets
 from xml.parsers.expat import errors
 from fastapi import HTTPException, status
-#from app.api.routes import user
 from app.services.email_service import email_service
 from app.db.database import user_collection
 from app.core.security import create_access_token
@@ -216,10 +216,12 @@ class UserService:
             "created_at": datetime.utcnow(),
             "updated_at": datetime.utcnow(),
             "reset_code_used": False,
-            "deleted_at": datetime.utcnow(),
+            "deleted_at": None,
             "is_active": True,
             "notification_enabled": True,
             "fcmTokens": [],
+            "provider": "email",          #ADD THIS
+            "provider_id": None,
             
         }
 
@@ -241,7 +243,89 @@ class UserService:
         return {
             "message": "User registered successfully. Verification code sent."
         }
+        
+        
+        
+        
+    async def social_signup_or_login(
+        self,
+        email: str,
+        first_name: str | None,
+        last_name: str | None,
+        provider: str,
+        provider_id: str,
+        fcmToken: str | None = None
+    ):
 
+        email = self.normalize_email(email)
+
+        existing = await asyncio.to_thread(
+        self.user_collection.find_one,
+        {"email": email, "is_deleted": False}
+    )
+
+    # USER EXISTS
+        if existing:
+
+        # If account created with email/password
+            if existing.get("provider") == "email":
+                raise HTTPException(
+                status_code=400,
+                detail="This email is already registered using email/password."
+            )
+
+        # If different provider
+            if existing.get("provider") != provider:
+                raise HTTPException(
+                status_code=400,
+                detail=f"This account was created using {existing.get('provider')}."
+            )
+
+            user = existing
+
+        else:
+        #neww google user
+            user = {
+            "email": email,
+            "password": None,
+            "first_name": first_name or "",
+            "last_name": last_name or "",
+            "email_verified": True,
+            "signup_code": None,
+            "otp_last_sent_at": None,
+            "is_deleted": False,
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow(),
+            "reset_code_used": False,
+            "deleted_at": None,
+            "is_active": True,
+            "notification_enabled": True,
+            "fcmTokens": [],
+            "provider": provider,
+            "provider_id": provider_id,
+        }
+
+            result = await asyncio.to_thread(
+                self.user_collection.insert_one,
+                user
+        )
+
+            user["_id"] = result.inserted_id
+
+    # Save FCM if provided
+        if fcmToken:
+            await asyncio.to_thread(
+            self.user_collection.update_one,
+            {"_id": user["_id"]},
+            {"$addToSet": {"fcmTokens": fcmToken}}
+        )
+
+        token = create_access_token({"sub": str(user["_id"])})
+
+        return {"access_token": token, "token_type": "bearer"}
+
+        
+        
         
         
     #verify signup
@@ -292,6 +376,15 @@ class UserService:
             user["password"].encode("utf-8") 
          ):
             raise HTTPException(status_code=401, detail="Invalid credentials")
+        
+        
+        # SOCIAL LOGIN PROTECTION
+        if user.get("provider") != "email":
+         raise HTTPException(
+            status_code=400,
+            detail=f"This account was created using {user.get('provider').capitalize()}. Please login using that method."
+        )
+        
         
         if not user.get("email_verified"):
             raise HTTPException(status_code=403, detail="Email not verified")

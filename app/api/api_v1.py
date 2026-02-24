@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.routes import auth, entry, user, conversation, chat , voice,insights , notifications , test_notifications
+from app.api.routes import auth, entry, user, conversation, chat , voice,insights , notifications , test_notifications,auth_router
 
 api_router = APIRouter() #object of apirouter class
 # User profile routes so no prefix needed already in router
@@ -12,4 +12,5 @@ api_router.include_router(insights.router, prefix="/insights", tags=["insights"]
 api_router.include_router(notifications.router, prefix="/notification", tags=["notification"])
 api_router.include_router(voice.router, prefix="/voice", tags=["voice"])
 api_router.include_router(test_notifications.router, prefix="/test_notifications", tags=["test_notifications"])
+api_router.include_router(auth_router.router, prefix="/Auth", tags=["Authentication"])
 

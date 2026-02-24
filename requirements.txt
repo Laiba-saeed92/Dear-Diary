@@ -17,3 +17,5 @@ google-generativeai
 faiss-cpu
 firebase-admin
 apscheduler
+google-auth 
+authlib
