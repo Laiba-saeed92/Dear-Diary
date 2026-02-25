@@ -104,19 +104,19 @@ from app.db.database import user_collection
 
 
 @router.post("/google", response_model=TokenResponse)
-async def google_auth(payload: GoogleAuthRequest):
+async def google_auth(payload: GoogleAuthRequest,service: UserService = Depends(get_user_service)):
 
     idinfo = verify_google_token(payload.id_token)
 
     if not idinfo:
         raise HTTPException(status_code=400, detail="Invalid Google token")
 
-    user = await user_service.social_signup_or_login(
+    user = await service.social_signup_or_login(
         email=idinfo["email"],
-        first_name=idinfo.get("given_name"),
-        last_name=idinfo.get("family_name"),
+        first_name=idinfo.get("first_name"),
+        last_name=idinfo.get("last_name"),
         provider="google",
-        provider_id=idinfo["sub"],
+        provider_id=idinfo["provider_id"],
         fcmToken=payload.fcmToken,
     )
 

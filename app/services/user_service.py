@@ -268,20 +268,37 @@ class UserService:
         if existing:
 
         # If account created with email/password
-            if existing.get("provider") == "email":
-                raise HTTPException(
-                status_code=400,
-                detail="This email is already registered using email/password."
+            
+            existing_provider = existing.get("provider")
+
+        # CASE 1: User created account using email/password
+            if existing_provider == "email" or existing_provider is None:
+            # Allow Google login
+                await asyncio.to_thread(
+                    self.user_collection.update_one,
+                    {"_id": existing["_id"]},
+                    {
+                    "$set": {
+                        "provider": provider,
+                        "provider_id": provider_id,
+                        "updated_at": datetime.utcnow()
+                    }
+                }
             )
 
-        # If different provider
-            if existing.get("provider") != provider:
-                raise HTTPException(
-                status_code=400,
-                detail=f"This account was created using {existing.get('provider')}."
-            )
+                user = existing
 
-            user = existing
+        # CASE 2: Same provider (Google → Google login)
+            elif existing_provider == provider:
+                user = existing
+
+        # CASE 3: Different provider (e.g. Facebook vs Google)
+            else:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"This account was created using {existing_provider}. Please login using that method."
+                )
+
 
         else:
         #neww google user
