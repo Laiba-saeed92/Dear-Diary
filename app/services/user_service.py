@@ -277,13 +277,11 @@ class UserService:
                 await asyncio.to_thread(
                     self.user_collection.update_one,
                     {"_id": existing["_id"]},
-                    {
-                    "$set": {
-                        "provider": provider,
-                        "provider_id": provider_id,
-                        "updated_at": datetime.utcnow()
-                    }
-                }
+                    
+                     {"$set": {"provider_id": provider_id, "updated_at": datetime.utcnow()}}
+
+                    
+                
             )
 
                 user = existing
