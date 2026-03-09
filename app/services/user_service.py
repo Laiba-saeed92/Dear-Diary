@@ -278,7 +278,7 @@ class UserService:
                     self.user_collection.update_one,
                     {"_id": existing["_id"]},
                     
-                     {"$set": {"provider_id": provider_id, "updated_at": datetime.utcnow()}}
+                    {"$set": {"provider_id": provider_id, "updated_at": datetime.utcnow()}}
 
                     
                 
@@ -394,10 +394,11 @@ class UserService:
         
         
         # SOCIAL LOGIN PROTECTION
-        if user.get("provider") != "email":
+        provider = user.get("provider")
+        if provider and provider != "email":
          raise HTTPException(
             status_code=400,
-            detail=f"This account was created using {user.get('provider').capitalize()}. Please login using that method."
+            detail=f"This account was created using {provider.capitalize()}. Please login using that method."
         )
         
         
